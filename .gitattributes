@@ -1,0 +1,3 @@
+docs/confer-overview/** linguist-documentation
+docs/confer-overview/assets/theme/** linguist-vendored
+docs/confer-overview/llms.txt linguist-generated

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" data-blueprint-diagram="true" viewBox="0 0 1360 580" role="img" aria-labelledby="cf-wf-en-title cf-wf-en-desc" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" text-rendering="geometricPrecision">
+  <title id="cf-wf-en-title">Confer Multi-Agent Workflow</title>
+  <desc id="cf-wf-en-desc">Four-stage engineering workflow showing how a host agent combines Confer private seats for blind research, read-only architecture review, and fresh-context code review with gmc Git worktrees for parallel file isolation and Recall for cross-session history lookup.</desc>
+  <defs>
+    <pattern id="cf-wf-en-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#94a3b8" opacity="0.22"/>
+    </pattern>
+    <marker id="cf-wf-en-arr-indigo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#2a357a"/>
+    </marker>
+    <marker id="cf-wf-en-arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#0a7a4e"/>
+    </marker>
+    <marker id="cf-wf-en-arr-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#6b4aa8"/>
+    </marker>
+    <style>
+      .kicker { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; fill: #2a357a; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
+      .title { font-size: 23px; font-weight: 700; fill: #0a0a0f; }
+      .subtitle { font-size: 13.5px; font-weight: 500; fill: #4a4a57; }
+      .stage-k { font-size: 11px; font-weight: 700; letter-spacing: 1px; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
+      .box-title { font-size: 15px; font-weight: 700; fill: #0a0a0f; }
+      .sub-h { font-size: 12.2px; font-weight: 700; fill: #0a0a0f; }
+      .body { font-size: 11.4px; font-weight: 400; fill: #334155; }
+      .mono { font-size: 11px; font-weight: 600; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
+      .conn { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .rail-k { font-size: 12px; font-weight: 700; fill: #9bb4ff; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
+      .rail-v { font-size: 12.2px; font-weight: 400; fill: #f1f5f9; }
+    </style>
+  </defs>
+
+  <rect width="1360" height="580" fill="#ffffff"/>
+  <rect width="1360" height="580" fill="url(#cf-wf-en-dots)"/>
+  <path d="M36 24H1324" stroke="#0a0a0f" stroke-width="3" stroke-linecap="round"/>
+
+  <text x="36" y="50" class="kicker">CONFER + GMC + RECALL · REAL WORKFLOW</text>
+  <text x="36" y="82" class="title">Each tool owns one boundary from blind research to verified delivery</text>
+  <text x="36" y="106" class="subtitle">Confer handles private orchestration, gmc isolates parallel Git worktrees, and Recall searches past session history</text>
+
+  <g id="cf-wf-en-s1" data-bp-node="stage-research" data-bp-label="Stage 01: Blind Parallel Research">
+    <rect x="36" y="140" width="292" height="348" rx="14" fill="#eceefa" stroke="#2a357a" stroke-width="1.8"/>
+    <text x="56" y="168" class="stage-k" fill="#2a357a">01 · CONFER MULTICAST</text>
+    <text x="56" y="194" class="box-title">Blind Research</text>
+    <line x1="56" y1="208" x2="308" y2="208" stroke="#4c5ca8" stroke-width="1"/>
+
+    <rect x="56" y="224" width="252" height="84" rx="10" fill="#ffffff" stroke="#4c5ca8" stroke-width="1.2"/>
+    <text x="70" y="246" class="sub-h">Seat A + Seat B (Read-Only)</text>
+    <text x="70" y="266" class="body">Receive identical brief separately</text>
+    <text x="70" y="284" class="body">No shared draft, zero groupthink</text>
+
+    <rect x="56" y="324" width="252" height="72" rx="10" fill="#ffffff" stroke="#4c5ca8" stroke-width="1.2"/>
+    <text x="70" y="346" class="sub-h">Host Resolves Conflicts</text>
+    <text x="70" y="366" class="body">Waits for both answers, compares</text>
+    <text x="70" y="384" class="body">evidence, decides next step</text>
+
+    <text x="56" y="428" class="mono" fill="#1b2354">create_room + send_message</text>
+    <text x="56" y="450" class="body">Private seats prevent confirmation bias</text>
+  </g>
+
+  <g id="cf-wf-en-s2" data-bp-node="stage-design" data-bp-label="Stage 02: Read-Only Architect Consult">
+    <rect x="368" y="140" width="292" height="348" rx="14" fill="#f5f3ff" stroke="#6b4aa8" stroke-width="1.8"/>
+    <text x="388" y="168" class="stage-k" fill="#6b4aa8">02 · CONFER ADD_SEAT</text>
+    <text x="388" y="194" class="box-title">Architect Refutation</text>
+    <line x1="388" y1="208" x2="640" y2="208" stroke="#7357b3" stroke-width="1"/>
+
+    <rect x="388" y="224" width="252" height="84" rx="10" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
+    <text x="402" y="246" class="sub-h">Targeted Design Seat</text>
+    <text x="402" y="266" class="body">High-reasoning model pinned for</text>
+    <text x="402" y="284" class="body">one specific trade-off or risk</text>
+
+    <rect x="388" y="324" width="252" height="72" rx="10" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
+    <text x="402" y="346" class="sub-h">Retire When Done</text>
+    <text x="402" y="366" class="body">retire_seat removes address while</text>
+    <text x="402" y="384" class="body">keeping native session mapping</text>
+
+    <text x="388" y="428" class="mono" fill="#4c1d95">add_seat -> wait -> retire_seat</text>
+    <text x="388" y="450" class="body">Evolve roles inside the same room</text>
+  </g>
+
+  <g id="cf-wf-en-s3" data-bp-node="stage-build" data-bp-label="Stage 03: Isolated Parallel Build">
+    <rect x="700" y="140" width="292" height="348" rx="14" fill="#fff7ed" stroke="#9e5c00" stroke-width="1.8"/>
+    <text x="720" y="168" class="stage-k" fill="#9e5c00">03 · GMC WT + CONFER</text>
+    <text x="720" y="194" class="box-title">Isolated Parallel Build</text>
+    <line x1="720" y1="208" x2="972" y2="208" stroke="#a66318" stroke-width="1"/>
+
+    <rect x="720" y="224" width="252" height="84" rx="10" fill="#ffffff" stroke="#a66318" stroke-width="1.2"/>
+    <text x="734" y="246" class="sub-h">One Worktree per Writer</text>
+    <text x="734" y="266" class="body">gmc wt add creates separate Git</text>
+    <text x="734" y="284" class="body">directories for parallel build seats</text>
+
+    <rect x="720" y="324" width="252" height="72" rx="10" fill="#ffffff" stroke="#a66318" stroke-width="1.2"/>
+    <text x="734" y="346" class="sub-h">Live Control &amp; Status</text>
+    <text x="734" y="366" class="body">confer status monitors active seats</text>
+    <text x="734" y="384" class="body">cancel_delivery stops stale work</text>
+
+    <text x="720" y="428" class="mono" fill="#7c2d12">gmc wt add · exclusive write scope</text>
+    <text x="720" y="450" class="body">Disk isolation stays in Git worktrees</text>
+  </g>
+
+  <g id="cf-wf-en-s4" data-bp-node="stage-review" data-bp-label="Stage 04: Fresh Review &amp; History">
+    <rect x="1032" y="140" width="292" height="348" rx="14" fill="#ecf8f2" stroke="#0a7a4e" stroke-width="1.8"/>
+    <text x="1052" y="168" class="stage-k" fill="#0a7a4e">04 · REVIEW + RECALL</text>
+    <text x="1052" y="194" class="box-title">Blind Review &amp; Handoff</text>
+    <line x1="1052" y1="208" x2="1304" y2="208" stroke="#2c7a56" stroke-width="1"/>
+
+    <rect x="1052" y="224" width="252" height="84" rx="10" fill="#ffffff" stroke="#2c7a56" stroke-width="1.2"/>
+    <text x="1066" y="246" class="sub-h">Fresh Review Seat</text>
+    <text x="1066" y="266" class="body">Never saw the author prompt;</text>
+    <text x="1066" y="284" class="body">audits the final diff independently</text>
+
+    <rect x="1052" y="324" width="252" height="72" rx="10" fill="#ffffff" stroke="#2c7a56" stroke-width="1.2"/>
+    <text x="1066" y="346" class="sub-h">Takeover or Search Later</text>
+    <text x="1066" y="366" class="body">resume_command opens native CLI</text>
+    <text x="1066" y="384" class="body">Recall indexes history across tools</text>
+
+    <text x="1052" y="428" class="mono" fill="#065f3d">resume_command · recall search</text>
+    <text x="1052" y="450" class="body">Native transcripts stay searchable</text>
+  </g>
+
+  <g id="cf-wf-en-footer">
+    <rect x="36" y="512" width="1288" height="44" rx="10" fill="#0a0a0f"/>
+    <text x="56" y="539" class="rail-k">CLEAN DIVISION</text>
+    <text x="196" y="539" class="rail-v">Confer coordinates private rooms  ·  gmc isolates Git worktrees  ·  Recall indexes and searches history across every agent</text>
+  </g>
+
+  <g id="cf-wf-en-connectors">
+    <path data-bp-edge="stage-research->stage-design" data-bp-label="conflict brief" d="M328 314 H362" class="conn" stroke="#2a357a" marker-end="url(#cf-wf-en-arr-indigo)"/>
+    <path data-bp-edge="stage-design->stage-build" data-bp-label="settled plan" d="M660 314 H694" class="conn" stroke="#6b4aa8" marker-end="url(#cf-wf-en-arr-purple)"/>
+    <path data-bp-edge="stage-build->stage-review" data-bp-label="final diff" d="M992 314 H1026" class="conn" stroke="#0a7a4e" marker-end="url(#cf-wf-en-arr-green)"/>
+  </g>
+</svg>

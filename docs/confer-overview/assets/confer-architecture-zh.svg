@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" data-blueprint-diagram="true" viewBox="0 0 1360 820" role="img" aria-labelledby="cf-arch-zh-title cf-arch-zh-desc" font-family="'MiSans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', Inter, system-ui, sans-serif" text-rendering="geometricPrecision">
+  <title id="cf-arch-zh-title">Confer 系统全景架构</title>
+  <desc id="cf-arch-zh-desc">Confer 三层本地多 Agent 架构图：顶层为不占执行席位的宿主协调者，中层为单 Rust 二进制 MCP 服务（8 个工具、逐席位私有 FIFO 队列与统一 ACP v1 执行层），底层分离为可丢弃房间缓存与租约、各 CLI 原生会话库，以及共享无沙箱的工作区根目录。</desc>
+  <defs>
+    <pattern id="cf-zh-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#94a3b8" opacity="0.22"/>
+    </pattern>
+    <marker id="cf-zh-arr-indigo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#2a357a"/>
+    </marker>
+    <marker id="cf-zh-arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#0a7a4e"/>
+    </marker>
+    <marker id="cf-zh-arr-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#6b4aa8"/>
+    </marker>
+    <marker id="cf-zh-arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#9e5c00"/>
+    </marker>
+    <style>
+      .kicker { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; fill: #2a357a; font-family: 'JetBrains Mono', 'MiSans', ui-monospace, Menlo, monospace; }
+      .title { font-size: 23px; font-weight: 700; fill: #0a0a0f; }
+      .subtitle { font-size: 13.5px; font-weight: 500; fill: #4a4a57; }
+      .plane-title { font-size: 15px; font-weight: 700; fill: #0a0a0f; }
+      .box-title { font-size: 14px; font-weight: 700; }
+      .sub-h { font-size: 12.5px; font-weight: 700; fill: #0a0a0f; }
+      .body { font-size: 11.4px; font-weight: 400; fill: #334155; }
+      .mono { font-size: 11.2px; font-weight: 600; font-family: 'JetBrains Mono', 'MiSans', ui-monospace, Menlo, monospace; }
+      .conn { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .rail-k { font-size: 12px; font-weight: 700; fill: #9bb4ff; font-family: 'JetBrains Mono', 'MiSans', ui-monospace, Menlo, monospace; }
+      .rail-v { font-size: 12.2px; font-weight: 400; fill: #f1f5f9; }
+    </style>
+  </defs>
+
+  <rect width="1360" height="820" fill="#ffffff"/>
+  <rect width="1360" height="820" fill="url(#cf-zh-dots)"/>
+  <path d="M36 24H1324" stroke="#0a0a0f" stroke-width="3" stroke-linecap="round"/>
+
+  <text x="36" y="50" class="kicker">CONFER · 系统全景架构</text>
+  <text x="36" y="82" class="title">单二进制 MCP 路由器连接宿主、私有席位队列与三层状态</text>
+  <text x="36" y="106" class="subtitle">宿主在席位之外掌管拆解与中继；Confer 仅做私有路由与生命周期管理，对话正文留在各工具原生目录</text>
+
+  <g id="cf-zh-plane-host" data-bp-node="host" data-bp-label="宿主协调者（不占执行席位）">
+    <rect x="36" y="128" width="1288" height="114" rx="14" fill="#ffffff" stroke="#2a357a" stroke-width="1.6"/>
+    <text x="56" y="154" class="plane-title">1. 宿主协调者（任意编码 Agent 或应用 · 永不计入执行席位）</text>
+
+    <rect x="56" y="168" width="388" height="58" rx="10" fill="#eceefa" stroke="#4c5ca8" stroke-width="1.2"/>
+    <text x="72" y="190" class="sub-h">拆解任务与选席</text>
+    <text x="72" y="212" class="body">显式传入已核验工作区、目标席位数或具体席位配置</text>
+
+    <rect x="466" y="168" width="406" height="58" rx="10" fill="#eceefa" stroke="#4c5ca8" stroke-width="1.2"/>
+    <text x="482" y="190" class="sub-h">独占转发与中继权</text>
+    <text x="482" y="212" class="body">每次追问与跨席位转交都由宿主决定，杜绝自动死循环</text>
+
+    <rect x="894" y="168" width="410" height="58" rx="10" fill="#eceefa" stroke="#4c5ca8" stroke-width="1.2"/>
+    <text x="910" y="190" class="sub-h">验收与异常处理</text>
+    <text x="910" y="212" class="body">亲自核查代码改动、回答席位提问、清理不确定租约</text>
+  </g>
+
+  <g id="cf-zh-plane-core" data-bp-node="confer-binary" data-bp-label="Confer 独立 Rust 二进制（stdio MCP · 无守护进程）">
+    <rect x="36" y="286" width="1288" height="278" rx="16" fill="#f5f6fa" stroke="#0a0a0f" stroke-width="2"/>
+    <text x="58" y="314" class="plane-title">2. Confer 单 Rust 二进制（confer mcp 走 stdio · 无后台守护进程 · 无内置数据库）</text>
+
+    <g id="cf-zh-node-mcp" data-bp-node="mcp-tools" data-bp-label="8 个有界 MCP 工具与调用护栏">
+      <rect x="56" y="332" width="386" height="212" rx="12" fill="#eceefa" stroke="#2a357a" stroke-width="1.5"/>
+      <text x="74" y="360" class="box-title" fill="#1b2354">8 个有界 MCP 工具</text>
+      <line x1="74" y1="374" x2="424" y2="374" stroke="#4c5ca8" stroke-width="1"/>
+      <text x="74" y="398" class="sub-h">房间与席位管理</text>
+      <text x="74" y="418" class="body">create_room · list_rooms · add_seat · retire_seat</text>
+      <text x="74" y="446" class="sub-h">投递、取消与恢复</text>
+      <text x="74" y="466" class="body">send_message · wait_output · cancel_delivery · clear</text>
+      <text x="74" y="494" class="sub-h">调用方护栏</text>
+      <text x="74" y="514" class="body">8,800 B 水注折叠输出 + 嵌套参数异常熔断提示</text>
+      <text x="74" y="534" class="mono" fill="#1b2354">工作区作用域调用一律校验规范化根目录</text>
+    </g>
+
+    <g id="cf-zh-node-router" data-bp-node="room-router" data-bp-label="私有房间路由与逐席位 FIFO 队列">
+      <rect x="486" y="332" width="406" height="212" rx="12" fill="#ecf8f2" stroke="#0a7a4e" stroke-width="1.5"/>
+      <text x="504" y="360" class="box-title" fill="#065f3d">私有房间路由与逐席位 FIFO</text>
+      <line x1="504" y1="374" x2="874" y2="374" stroke="#2c7a56" stroke-width="1"/>
+      <text x="504" y="398" class="sub-h">独立消息副本</text>
+      <text x="504" y="418" class="body">单播、组播与 * 广播均发独立副本，席位互不可见</text>
+      <text x="504" y="446" class="sub-h">席内保序、席间并发</text>
+      <text x="504" y="466" class="body">空闲席位立即启动，忙碌席位按到达顺序串行执行</text>
+      <text x="504" y="494" class="sub-h">每轮提示组装</text>
+      <text x="504" y="514" class="body">固定冲突叫停守则 + 席位私有指令 + 本轮任务正文</text>
+      <text x="504" y="534" class="mono" fill="#065f3d">进程内派发态 · 支持 confer status 实时查看</text>
+    </g>
+
+    <g id="cf-zh-node-acp" data-bp-node="acp-layer" data-bp-label="统一 ACP v1 执行层">
+      <rect x="936" y="332" width="368" height="212" rx="12" fill="#f5f3ff" stroke="#6b4aa8" stroke-width="1.5"/>
+      <text x="954" y="360" class="box-title" fill="#4c1d95">统一 ACP v1 执行层</text>
+      <line x1="954" y1="374" x2="1286" y2="374" stroke="#7357b3" stroke-width="1"/>
+      <text x="954" y="398" class="sub-h">6 个原生 ACP stdio 席位</text>
+      <text x="954" y="418" class="body">Cursor · Grok · Copilot · Kimi Code · OpenCode · Rx</text>
+      <text x="954" y="446" class="sub-h">4 个进程内 ACP 桥接</text>
+      <text x="954" y="466" class="body">Codex app-server · Claude · Antigravity · Devin ATIF</text>
+      <text x="954" y="494" class="sub-h">按次拉起、完结回收</text>
+      <text x="954" y="514" class="body">精确绑定并续接原生会话 ID，不养常驻空闲进程池</text>
+      <text x="954" y="534" class="mono" fill="#4c1d95">原生取消 -> 进程组与子孙进程扫描回收</text>
+    </g>
+  </g>
+
+  <g id="cf-zh-plane-bottom">
+    <g id="cf-zh-out-cache" data-bp-node="room-cache" data-bp-label="可丢弃房间缓存与跨进程租约">
+      <rect x="36" y="612" width="404" height="122" rx="12" fill="#ffffff" stroke="#2a357a" stroke-width="1.6"/>
+      <text x="54" y="640" class="box-title" fill="#1b2354">3A. 可丢弃房间缓存与租约</text>
+      <text x="54" y="664" class="body">· $XDG_STATE_HOME/confer/rooms.json（schema v3）</text>
+      <text x="54" y="686" class="body">· 仅存房间地址、席位配置与原生会话 ID，不存聊天正文</text>
+      <text x="54" y="708" class="body">· seat-locks/*.lock 跨进程串行化并记录崩溃不确定标记</text>
+    </g>
+
+    <g id="cf-zh-out-native" data-bp-node="native-stores" data-bp-label="原生 Agent CLI 与会话目录">
+      <rect x="478" y="612" width="404" height="122" rx="12" fill="#ecf8f2" stroke="#0a7a4e" stroke-width="1.6"/>
+      <text x="496" y="640" class="box-title" fill="#065f3d">3B. 原生 Agent CLI 与会话库</text>
+      <text x="496" y="664" class="body">· 各自掌握完整对话历史与本地登录凭证</text>
+      <text x="496" y="686" class="body">· 删除 rooms.json 仅重置发现索引，不删原生聊天记录</text>
+      <text x="496" y="708" class="body">· 凭 resume_command 随时在终端交互接管任意席位</text>
+    </g>
+
+    <g id="cf-zh-out-workspace" data-bp-node="shared-workspace" data-bp-label="共享工作区根目录（非沙箱）">
+      <rect x="920" y="612" width="404" height="122" rx="12" fill="#fff7ed" stroke="#9e5c00" stroke-width="1.6"/>
+      <text x="938" y="640" class="box-title" fill="#7c2d12">3C. 共享工作区根目录（非沙箱）</text>
+      <text x="938" y="664" class="body">· 归一到 Git worktree 根目录，屏蔽继承的 GIT_DIR</text>
+      <text x="938" y="686" class="body">· 无交互全权限运行，不卡在终端审批弹窗</text>
+      <text x="938" y="708" class="body">· 多席位并发改代码时，通过 Git worktree 做磁盘隔离</text>
+    </g>
+  </g>
+
+  <g id="cf-zh-invariants">
+    <rect x="36" y="756" width="1288" height="44" rx="10" fill="#0a0a0f"/>
+    <text x="56" y="783" class="rail-k">核心不变量</text>
+    <text x="166" y="783" class="rail-v">宿主不是执行席  ·  席位互不可见发言  ·  对话真值留在原生工具  ·  消息隔离不等于文件系统沙箱</text>
+  </g>
+
+  <g id="cf-zh-connectors">
+    <path data-bp-edge="host->mcp-tools" data-bp-label="stdio MCP 调用" d="M249 242 V280" class="conn" stroke="#2a357a" marker-end="url(#cf-zh-arr-indigo)"/>
+    <path data-bp-edge="mcp-tools->room-router" data-bp-label="校验通过" d="M442 438 H480" class="conn" stroke="#0a7a4e" marker-end="url(#cf-zh-arr-green)"/>
+    <path data-bp-edge="room-router->acp-layer" data-bp-label="入队派发" d="M892 438 H930" class="conn" stroke="#6b4aa8" marker-end="url(#cf-zh-arr-purple)"/>
+    <path data-bp-edge="confer-binary->room-cache" data-bp-label="原子写入元数据" d="M238 564 V606" class="conn" stroke="#2a357a" marker-end="url(#cf-zh-arr-indigo)"/>
+    <path data-bp-edge="confer-binary->native-stores" data-bp-label="拉起与续接" d="M680 564 V606" class="conn" stroke="#0a7a4e" marker-end="url(#cf-zh-arr-green)"/>
+    <path data-bp-edge="confer-binary->shared-workspace" data-bp-label="子进程工作目录" d="M1122 564 V606" class="conn" stroke="#9e5c00" marker-end="url(#cf-zh-arr-amber)"/>
+  </g>
+</svg>

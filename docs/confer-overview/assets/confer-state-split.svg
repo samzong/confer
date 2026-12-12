@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" data-blueprint-diagram="true" viewBox="0 0 1360 620" role="img" aria-labelledby="cf-st-en-title cf-st-en-desc" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" text-rendering="geometricPrecision">
+  <title id="cf-st-en-title">Confer Three-Tier State Architecture</title>
+  <desc id="cf-st-en-desc">Three-column state split comparing disposable room metadata in rooms.json, ephemeral in-process delivery memory and advisory seat-lock leases, and external CLI-owned native session stores.</desc>
+  <defs>
+    <pattern id="cf-st-en-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#94a3b8" opacity="0.22"/>
+    </pattern>
+    <marker id="cf-st-en-arr-indigo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#2a357a"/>
+    </marker>
+    <marker id="cf-st-en-arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#9e5c00"/>
+    </marker>
+    <style>
+      .kicker { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; fill: #2a357a; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
+      .title { font-size: 23px; font-weight: 700; fill: #0a0a0f; }
+      .subtitle { font-size: 13.5px; font-weight: 500; fill: #4a4a57; }
+      .box-title { font-size: 15px; font-weight: 700; }
+      .sub-h { font-size: 12.5px; font-weight: 700; fill: #0a0a0f; }
+      .body { font-size: 11.4px; font-weight: 400; fill: #334155; }
+      .mono { font-size: 11px; font-weight: 600; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
+      .conn { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .rail-k { font-size: 12px; font-weight: 700; fill: #9bb4ff; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; }
+      .rail-v { font-size: 12.2px; font-weight: 400; fill: #f1f5f9; }
+    </style>
+  </defs>
+
+  <rect width="1360" height="620" fill="#ffffff"/>
+  <rect width="1360" height="620" fill="url(#cf-st-en-dots)"/>
+  <path d="M36 24H1324" stroke="#0a0a0f" stroke-width="3" stroke-linecap="round"/>
+
+  <text x="36" y="50" class="kicker">CONFER · STATE SEPARATION</text>
+  <text x="36" y="82" class="title">Disposable routing metadata, ephemeral process memory, native transcripts</text>
+  <text x="36" y="106" class="subtitle">Confer refuses to build a second chat database; each tier carries only the durability its role actually requires</text>
+
+  <g id="cf-st-en-col1" data-bp-node="durable-cache" data-bp-label="Tier 1: Disposable Room Cache (rooms.json v3)">
+    <rect x="36" y="138" width="400" height="394" rx="14" fill="#eceefa" stroke="#2a357a" stroke-width="1.8"/>
+    <text x="58" y="170" class="box-title" fill="#1b2354">Tier 1 · Durable Room Cache</text>
+    <text x="58" y="192" class="mono" fill="#2a357a">$XDG_STATE_HOME/confer/rooms.json</text>
+    <line x1="58" y1="206" x2="414" y2="206" stroke="#4c5ca8" stroke-width="1"/>
+
+    <rect x="58" y="222" width="356" height="122" rx="10" fill="#ffffff" stroke="#4c5ca8" stroke-width="1.2"/>
+    <text x="74" y="246" class="sub-h">What It Persists (Schema v3)</text>
+    <text x="74" y="268" class="body">· Room ID, name, normalized workspace, timestamps</text>
+    <text x="74" y="288" class="body">· Seat ID, address, agent, model, effort, instructions</text>
+    <text x="74" y="308" class="body">· Active or retired status + native session ID</text>
+    <text x="74" y="328" class="body">· Atomic temp-file swap under short advisory lock</text>
+
+    <rect x="58" y="360" width="356" height="84" rx="10" fill="#fbe4e0" stroke="#c23b2b" stroke-width="1.2"/>
+    <text x="74" y="384" class="sub-h" fill="#991b1b">Never Written Here</text>
+    <text x="74" y="406" class="body">× Message bodies, agent replies, queued prompts</text>
+    <text x="74" y="426" class="body">× Full transcripts, tool calls, thinking, code diffs</text>
+
+    <rect x="58" y="460" width="356" height="54" rx="10" fill="#ffffff" stroke="#4c5ca8" stroke-width="1.2"/>
+    <text x="74" y="482" class="sub-h">Safe to Reset</text>
+    <text x="74" y="502" class="body">Deleting rooms.json clears discovery, not native chats</text>
+  </g>
+
+  <g id="cf-st-en-col2" data-bp-node="ephemeral-leases" data-bp-label="Tier 2: Advisory Seat Leases &amp; Live Memory">
+    <rect x="480" y="138" width="400" height="394" rx="14" fill="#fff7ed" stroke="#9e5c00" stroke-width="1.8"/>
+    <text x="502" y="170" class="box-title" fill="#7c2d12">Tier 2 · Leases &amp; Live Memory</text>
+    <text x="502" y="192" class="mono" fill="#9e5c00">seat-locks/*.lock + MCP process RAM</text>
+    <line x1="502" y1="206" x2="858" y2="206" stroke="#a66318" stroke-width="1"/>
+
+    <rect x="502" y="222" width="356" height="122" rx="10" fill="#ffffff" stroke="#a66318" stroke-width="1.2"/>
+    <text x="518" y="246" class="sub-h">Live In-Process State (Lost on Exit)</text>
+    <text x="518" y="268" class="body">· Per-seat FIFO message queues and workers</text>
+    <text x="518" y="288" class="body">· Delivery status, final answers, errors, questions</text>
+    <text x="518" y="308" class="body">· runtime/&lt;pid&gt;/seats.json for confer status</text>
+    <text x="518" y="328" class="body">· Never replayed automatically after MCP restart</text>
+
+    <rect x="502" y="360" width="356" height="154" rx="10" fill="#ffffff" stroke="#a66318" stroke-width="1.2"/>
+    <text x="518" y="384" class="sub-h">Advisory Seat Lease (Crash Detector)</text>
+    <text x="518" y="406" class="body">1. Worker locks file and writes active delivery_id</text>
+    <text x="518" y="426" class="body">2. Clean finish truncates file and releases lock</text>
+    <text x="518" y="446" class="body">3. Process crash drops lock while ID stays on disk</text>
+    <text x="518" y="472" class="mono" fill="#9e5c00">unlocked + non-empty -> uncertain</text>
+    <text x="518" y="494" class="body">Blocks new sends until clear_uncertain_delivery</text>
+  </g>
+
+  <g id="cf-st-en-col3" data-bp-node="native-truth" data-bp-label="Tier 3: CLI-Owned Native Session Stores">
+    <rect x="924" y="138" width="400" height="394" rx="14" fill="#ecf8f2" stroke="#0a7a4e" stroke-width="1.8"/>
+    <text x="946" y="170" class="box-title" fill="#065f3d">Tier 3 · Native Session Stores</text>
+    <text x="946" y="192" class="mono" fill="#0a7a4e">Owned by Each Installed Agent CLI</text>
+    <line x1="946" y1="206" x2="1302" y2="206" stroke="#2c7a56" stroke-width="1"/>
+
+    <rect x="946" y="222" width="356" height="122" rx="10" fill="#ffffff" stroke="#2c7a56" stroke-width="1.2"/>
+    <text x="962" y="246" class="sub-h">Authoritative Conversation History</text>
+    <text x="962" y="268" class="body">· Claude, Codex, Cursor, Grok, Antigravity stores</text>
+    <text x="962" y="288" class="body">· Copilot, Kimi, Devin, OpenCode, $RX_HOME</text>
+    <text x="962" y="308" class="body">· Preserves full tool traces, reasoning, and turns</text>
+    <text x="962" y="328" class="body">· Confer stores only the stable session ID pointer</text>
+
+    <rect x="946" y="360" width="356" height="154" rx="10" fill="#ffffff" stroke="#2c7a56" stroke-width="1.2"/>
+    <text x="962" y="384" class="sub-h">Seamless Handoff &amp; Searchability</text>
+    <text x="962" y="406" class="body">· Open any idle seat directly via resume_command</text>
+    <text x="962" y="426" class="body">· Retired Codex threads archive cleanly out of recents</text>
+    <text x="962" y="446" class="body">· Cross-session search stays in Recall without</text>
+    <text x="962" y="464" class="body">  duplicating a second index inside Confer</text>
+    <text x="962" y="494" class="mono" fill="#065f3d">Single source of truth · zero drift</text>
+  </g>
+
+  <g id="cf-st-en-footer">
+    <rect x="36" y="554" width="1288" height="44" rx="10" fill="#0a0a0f"/>
+    <text x="56" y="581" class="rail-k">RECOVERY RULE</text>
+    <text x="190" y="581" class="rail-v">Never guess whether an interrupted command changed files  ·  Inspect native session first, then clear uncertainty explicitly</text>
+  </g>
+
+  <g id="cf-st-en-connectors">
+    <path data-bp-edge="durable-cache->ephemeral-leases" data-bp-label="seat ID &amp; lock" d="M436 334 H474" class="conn" stroke="#2a357a" marker-end="url(#cf-st-en-arr-indigo)"/>
+    <path data-bp-edge="ephemeral-leases->native-truth" data-bp-label="session ID pointer" d="M880 334 H918" class="conn" stroke="#9e5c00" marker-end="url(#cf-st-en-arr-amber)"/>
+  </g>
+</svg>

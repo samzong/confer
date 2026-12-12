@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" data-blueprint-diagram="true" viewBox="0 0 1360 620" role="img" aria-labelledby="cf-st-zh-title cf-st-zh-desc" font-family="'MiSans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', Inter, system-ui, sans-serif" text-rendering="geometricPrecision">
+  <title id="cf-st-zh-title">Confer 三层状态分离架构</title>
+  <desc id="cf-st-zh-desc">三列对比图：第一层为可丢弃的 rooms.json 房间路由缓存，第二层为进程内瞬态派发队列与跨进程文件租约，第三层为各原生 CLI 自己掌管的对话历史目录。</desc>
+  <defs>
+    <pattern id="cf-st-zh-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#94a3b8" opacity="0.22"/>
+    </pattern>
+    <marker id="cf-st-zh-arr-indigo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#2a357a"/>
+    </marker>
+    <marker id="cf-st-zh-arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#9e5c00"/>
+    </marker>
+    <style>
+      .kicker { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; fill: #2a357a; font-family: 'JetBrains Mono', 'MiSans', ui-monospace, Menlo, monospace; }
+      .title { font-size: 23px; font-weight: 700; fill: #0a0a0f; }
+      .subtitle { font-size: 13.5px; font-weight: 500; fill: #4a4a57; }
+      .box-title { font-size: 15px; font-weight: 700; }
+      .sub-h { font-size: 12.5px; font-weight: 700; fill: #0a0a0f; }
+      .body { font-size: 11.4px; font-weight: 400; fill: #334155; }
+      .mono { font-size: 11px; font-weight: 600; font-family: 'JetBrains Mono', 'MiSans', ui-monospace, Menlo, monospace; }
+      .conn { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .rail-k { font-size: 12px; font-weight: 700; fill: #9bb4ff; font-family: 'JetBrains Mono', 'MiSans', ui-monospace, Menlo, monospace; }
+      .rail-v { font-size: 12.2px; font-weight: 400; fill: #f1f5f9; }
+    </style>
+  </defs>
+
+  <rect width="1360" height="620" fill="#ffffff"/>
+  <rect width="1360" height="620" fill="url(#cf-st-zh-dots)"/>
+  <path d="M36 24H1324" stroke="#0a0a0f" stroke-width="3" stroke-linecap="round"/>
+
+  <text x="36" y="50" class="kicker">CONFER · 状态三分离设计</text>
+  <text x="36" y="82" class="title">房间路由缓存可随时删除，对话历史永远留给原生工具自己</text>
+  <text x="36" y="106" class="subtitle">Confer 拒绝维护第二份对话数据库；每一层只承担与自身职责匹配的持久性保证</text>
+
+  <g id="cf-st-zh-col1" data-bp-node="durable-cache" data-bp-label="第一层：可丢弃房间缓存（rooms.json v3）">
+    <rect x="36" y="138" width="400" height="394" rx="14" fill="#eceefa" stroke="#2a357a" stroke-width="1.8"/>
+    <text x="58" y="170" class="box-title" fill="#1b2354">第一层 · 房间路由缓存</text>
+    <text x="58" y="192" class="mono" fill="#2a357a">$XDG_STATE_HOME/confer/rooms.json</text>
+    <line x1="58" y1="206" x2="414" y2="206" stroke="#4c5ca8" stroke-width="1"/>
+
+    <rect x="58" y="222" width="356" height="122" rx="10" fill="#ffffff" stroke="#4c5ca8" stroke-width="1.2"/>
+    <text x="74" y="246" class="sub-h">持久化内容（Schema v3）</text>
+    <text x="74" y="268" class="body">· 房间 ID、名称、规范化工作区、时间戳</text>
+    <text x="74" y="288" class="body">· 席位地址、Agent、模型、强度与私有指令</text>
+    <text x="74" y="308" class="body">· 席位活跃/退役状态 + 原生会话 ID 指针</text>
+    <text x="74" y="328" class="body">· 短锁保护下先写临时文件再原子替换</text>
+
+    <rect x="58" y="360" width="356" height="84" rx="10" fill="#fbe4e0" stroke="#c23b2b" stroke-width="1.2"/>
+    <text x="74" y="384" class="sub-h" fill="#991b1b">绝不落盘的内容</text>
+    <text x="74" y="406" class="body">× 消息正文、Agent 回复、排队任务队列</text>
+    <text x="74" y="426" class="body">× 完整对话记录、工具调用日志、思考过程</text>
+
+    <rect x="58" y="460" width="356" height="54" rx="10" fill="#ffffff" stroke="#4c5ca8" stroke-width="1.2"/>
+    <text x="74" y="482" class="sub-h">随时安全重置</text>
+    <text x="74" y="502" class="body">删掉 rooms.json 仅清空发现列表，不伤原生聊天</text>
+  </g>
+
+  <g id="cf-st-zh-col2" data-bp-node="ephemeral-leases" data-bp-label="第二层：跨进程租约与进程内瞬态">
+    <rect x="480" y="138" width="400" height="394" rx="14" fill="#fff7ed" stroke="#9e5c00" stroke-width="1.8"/>
+    <text x="502" y="170" class="box-title" fill="#7c2d12">第二层 · 租约与进程内存</text>
+    <text x="502" y="192" class="mono" fill="#9e5c00">seat-locks/*.lock + MCP 进程内存</text>
+    <line x1="502" y1="206" x2="858" y2="206" stroke="#a66318" stroke-width="1"/>
+
+    <rect x="502" y="222" width="356" height="122" rx="10" fill="#ffffff" stroke="#a66318" stroke-width="1.2"/>
+    <text x="518" y="246" class="sub-h">进程内瞬态（进程退出即丢）</text>
+    <text x="518" y="268" class="body">· 逐席位 FIFO 排队消息与后台执行器</text>
+    <text x="518" y="288" class="body">· 实时派发状态、终答、错误与待答提问</text>
+    <text x="518" y="308" class="body">· 供 confer status 读取的活动席位快照</text>
+    <text x="518" y="328" class="body">· 重启后绝不自动重放未确认的旧任务</text>
+
+    <rect x="502" y="360" width="356" height="154" rx="10" fill="#ffffff" stroke="#a66318" stroke-width="1.2"/>
+    <text x="518" y="384" class="sub-h">跨进程文件租约（崩溃探测）</text>
+    <text x="518" y="406" class="body">1. 执行器拿锁并把当前 delivery_id 写入锁文件</text>
+    <text x="518" y="426" class="body">2. 正常结束后清空文件并释放文件锁</text>
+    <text x="518" y="446" class="body">3. 意外崩溃后锁自动释放，但 ID 仍留在磁盘</text>
+    <text x="518" y="472" class="mono" fill="#9e5c00">无锁 + 非空 -> 标记不确定</text>
+    <text x="518" y="494" class="body">阻断后续发送，直到显式核查并清理</text>
+  </g>
+
+  <g id="cf-st-zh-col3" data-bp-node="native-truth" data-bp-label="第三层：各 CLI 原生会话库">
+    <rect x="924" y="138" width="400" height="394" rx="14" fill="#ecf8f2" stroke="#0a7a4e" stroke-width="1.8"/>
+    <text x="946" y="170" class="box-title" fill="#065f3d">第三层 · 原生会话库</text>
+    <text x="946" y="192" class="mono" fill="#0a7a4e">归属本机各编码 CLI 自身目录</text>
+    <line x1="946" y1="206" x2="1302" y2="206" stroke="#2c7a56" stroke-width="1"/>
+
+    <rect x="946" y="222" width="356" height="122" rx="10" fill="#ffffff" stroke="#2c7a56" stroke-width="1.2"/>
+    <text x="962" y="246" class="sub-h">唯一对话历史真值</text>
+    <text x="962" y="268" class="body">· Claude、Codex、Cursor、Grok、Antigravity 目录</text>
+    <text x="962" y="288" class="body">· Copilot、Kimi、Devin、OpenCode、$RX_HOME</text>
+    <text x="962" y="308" class="body">· 完整保留工具轨迹、推理内容与多轮问答</text>
+    <text x="962" y="328" class="body">· Confer 只保存稳定的会话 ID 指向它</text>
+
+    <rect x="946" y="360" width="356" height="154" rx="10" fill="#ffffff" stroke="#2c7a56" stroke-width="1.2"/>
+    <text x="962" y="384" class="sub-h">平滑接管与历史检索</text>
+    <text x="962" y="406" class="body">· 空闲席位可凭 resume_command 切入原生终端</text>
+    <text x="962" y="426" class="body">· 退役 Codex 席位自动归档，不污染最近列表</text>
+    <text x="962" y="446" class="body">· 跨会话全文搜索交给 Recall，不在 Confer</text>
+    <text x="962" y="464" class="body">  内部重复维护第二套索引</text>
+    <text x="962" y="494" class="mono" fill="#065f3d">单一真值源 · 零同步漂移</text>
+  </g>
+
+  <g id="cf-st-zh-footer">
+    <rect x="36" y="554" width="1288" height="44" rx="10" fill="#0a0a0f"/>
+    <text x="56" y="581" class="rail-k">恢复原则</text>
+    <text x="150" y="581" class="rail-v">绝不猜测中断任务是否已改文件  ·  先查原生会话现场，再由宿主显式清理不确定标记</text>
+  </g>
+
+  <g id="cf-st-zh-connectors">
+    <path data-bp-edge="durable-cache->ephemeral-leases" data-bp-label="席位 ID 与租约" d="M436 334 H474" class="conn" stroke="#2a357a" marker-end="url(#cf-st-zh-arr-indigo)"/>
+    <path data-bp-edge="ephemeral-leases->native-truth" data-bp-label="会话 ID 指针" d="M880 334 H918" class="conn" stroke="#9e5c00" marker-end="url(#cf-st-zh-arr-amber)"/>
+  </g>
+</svg>

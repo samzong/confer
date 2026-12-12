@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Confer Overview</title>
+  <meta name="description" content="Local multi-agent rooms over stdio MCP with private per-seat FIFO queues, unified ACP v1 execution, and native CLI session ownership.">
+  <meta name="confer-snapshot-commit" content="fffdbf1a07c3f46efd289c8a7f2ab4883d8f5929">
+  <meta property="og:title" content="Confer Overview">
+  <meta property="og:description" content="Coordinate installed coding agents in one controlled local room over MCP.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="alternate" type="text/markdown" title="LLMs Summary" href="./llms.txt">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/misans@4.1.0/lib/Normal/MiSans-Regular.min.css">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/misans@4.1.0/lib/Normal/MiSans-Medium.min.css">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/misans@4.1.0/lib/Normal/MiSans-Semibold.min.css">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/misans@4.1.0/lib/Normal/MiSans-Bold.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <style>@layer runtime, theme;</style>
+  <link rel="stylesheet" href="./assets/theme/theme.css">
+  <link rel="stylesheet" href="./assets/custom.css">
+  <script src="./locales/zh-CN.js" defer></script>
+  <script src="./assets/overview.js" defer></script>
+  <script src="./assets/theme/theme.js" defer></script>
+</head>
+<body>
+  <main>
+    <section id="cover" class="chapter cover" data-rail-title="Overview" data-rail-key="railCover">
+      <div class="cover-motif" aria-hidden="true">
+        <div class="seg"></div>
+        <div class="seg"></div>
+        <div class="seg"></div>
+        <div class="seg"></div>
+        <div class="seg"></div>
+      </div>
+      <div class="chapter-inner">
+        <div class="cover-brand">
+          <img class="cover-logo" src="./assets/favicon.svg" width="40" height="40" alt="Confer logo">
+          <div class="cover-brand-text">
+            <span class="cover-brand-name">Confer</span>
+            <span class="cover-brand-sep" aria-hidden="true">/</span>
+            <span class="eyebrow" data-copy="coverEyebrow">OVERVIEW</span>
+          </div>
+        </div>
+
+        <h1 data-copy="coverTitle">Coordinate local coding agents in one controlled room</h1>
+        <p class="lede"><span data-copy="coverLede1">Run installed coding CLIs as private seats over stdio MCP. The host decomposes work, controls every relay, and keeps full transcripts inside each native tool.</span></p>
+
+        <div class="cover-meta">
+          <div>
+            <span data-copy="metaLicLabel">LICENSE</span>
+            <span data-copy="metaLicVal">MIT Open Source</span>
+          </div>
+          <div>
+            <span data-copy="metaEcoLabel">COVERAGE</span>
+            <span data-copy="metaEcoVal">10 execution seats · 15 setup hosts</span>
+          </div>
+          <div>
+            <span data-copy="metaRunLabel">RUNTIME</span>
+            <span data-copy="metaRunVal">Single Rust binary · Zero daemon</span>
+          </div>
+          <div>
+            <span data-copy="metaProtoLabel">PROTOCOL</span>
+            <span data-copy="metaProtoVal">stdio MCP · Internal ACP v1</span>
+          </div>
+        </div>
+
+        <div class="cover-foot">
+          <a class="cover-repo-pill" href="https://github.com/samzong/confer" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+            <span>github.com/samzong/confer</span>
+          </a>
+          <span class="cover-foot-hint" data-copy="coverFootHint">Press ↓ ↑ to navigate · Press F for fullscreen</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="problem" class="chapter" data-rail-title="The Problem" data-rail-key="railProblem">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="probEyebrow">02 · PROBLEM</div>
+        <h2 data-copy="probTitle">Manual copy-paste breaks context. Open group chats break independence.</h2>
+        <p class="lede"><span data-copy="probLede1">Engineers already keep multiple coding CLIs authenticated on one machine. </span><mark class="lede-pain" data-copy="probLede2">Combining them without structure creates three failure modes.</mark></p>
+
+        <div class="pillar-grid">
+          <article class="brief-card">
+            <span class="role-tag role-b" data-copy="prob1Tag">TERMINAL COPY-PASTE</span>
+            <h3 data-copy="prob1Title">Humans become slow message relays</h3>
+            <div class="ui-strip" aria-hidden="true">
+              <span class="ui-chip" data-copy="prob1From">Window A</span>
+              <span class="ui-break">─✕→</span>
+              <span class="ui-chip is-no" data-copy="prob1To">Window B</span>
+            </div>
+            <p data-copy="prob1Body">Moving prompts and diffs by hand drops file paths, constraints, and session links.</p>
+          </article>
+          <article class="brief-card">
+            <span class="role-tag role-b" data-copy="prob2Tag">SHARED GROUP CHAT</span>
+            <h3 data-copy="prob2Title">Peers anchor on drafts and loop forever</h3>
+            <div class="ui-strip" aria-hidden="true">
+              <span class="ui-chip is-no" data-copy="prob2A">✕ Groupthink</span>
+              <span class="ui-chip is-no" data-copy="prob2B">✕ Peer loops</span>
+            </div>
+            <p data-copy="prob2Body">When seats read each other early, blind reviews turn into agreement and runaway turns.</p>
+          </article>
+          <article class="brief-card">
+            <span class="role-tag role-b" data-copy="prob3Tag">AD-HOC WRAPPERS</span>
+            <h3 data-copy="prob3Title">Shell scripts lose sessions and retry blindly</h3>
+            <div class="ui-strip" aria-hidden="true">
+              <span class="ui-chip" data-copy="prob3A">Crash</span>
+              <span class="ui-arrow">→</span>
+              <span class="ui-chip is-no" data-copy="prob3B">✕ Blind retry</span>
+            </div>
+            <p data-copy="prob3Body">Re-running a failed command can duplicate file edits or silently swap the requested model.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="positioning" class="chapter tinted" data-rail-title="Positioning" data-rail-key="railPos">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="posEyebrow">03 · POSITIONING</div>
+        <h2 data-copy="posTitle">Five stages from room assembly to native CLI takeover</h2>
+
+        <div class="stage-grid">
+          <article class="stage-card tone-3 is-owned">
+            <div class="stage-num">STAGE 01</div>
+            <h3 data-copy="st1Title">Assemble</h3>
+            <p data-copy="st1Body">Bind a Git worktree root and check local CLI readiness without model calls.</p>
+            <div class="stage-out">create_room</div>
+          </article>
+          <article class="stage-card tone-3 is-owned">
+            <div class="stage-num">STAGE 02</div>
+            <h3 data-copy="st2Title">Dispatch</h3>
+            <p data-copy="st2Body">Send independent copies to one seat, selected seats, or all active seats.</p>
+            <div class="stage-out">send_message</div>
+          </article>
+          <article class="stage-card tone-4 is-owned">
+            <div class="stage-num">STAGE 03</div>
+            <h3 data-copy="st3Title">Queue</h3>
+            <p data-copy="st3Body">Run different seats in parallel while keeping per-seat FIFO order.</p>
+            <div class="stage-out">per-seat FIFO</div>
+          </article>
+          <article class="stage-card tone-4 is-owned">
+            <div class="stage-num">STAGE 04</div>
+            <h3 data-copy="st4Title">Control</h3>
+            <p data-copy="st4Body">Stop stale turns, handle seat questions, and gate crash uncertainty.</p>
+            <div class="stage-out">cancel · clear</div>
+          </article>
+          <article class="stage-card tone-5 is-owned">
+            <div class="stage-num">STAGE 05</div>
+            <h3 data-copy="st5Title">Take Over</h3>
+            <p data-copy="st5Body">Open any idle seat directly inside its native interactive terminal.</p>
+            <div class="stage-out">resume_command</div>
+          </article>
+        </div>
+
+        <div class="coverage-compare">
+          <div class="coverage-group">
+            <div class="coverage-row">
+              <div class="coverage-who" data-copy="cov1Who">Manual Copy-Paste</div>
+              <div>
+                <div class="segment-track show-index">
+                  <div class="seg on role-b" data-copy="covSeg1">01 Assemble</div>
+                  <div class="seg" data-copy="covSeg2">02 Dispatch</div>
+                  <div class="seg" data-copy="covSeg3">03 Queue</div>
+                  <div class="seg" data-copy="covSeg4">04 Control</div>
+                  <div class="seg on role-b" data-copy="covSeg5">05 Take Over</div>
+                </div>
+                <p class="coverage-caption" data-copy="cov1Cap">Keeps native terminals interactive but forces humans to shuttle every prompt and diff.</p>
+              </div>
+            </div>
+            <div class="coverage-row">
+              <div class="coverage-who" data-copy="cov2Who">Open Group Chat</div>
+              <div>
+                <div class="segment-track show-index">
+                  <div class="seg on role-b" data-copy="covSeg1">01 Assemble</div>
+                  <div class="seg on role-b" data-copy="covSeg2">02 Dispatch</div>
+                  <div class="seg" data-copy="covSeg3">03 Queue</div>
+                  <div class="seg" data-copy="covSeg4">04 Control</div>
+                  <div class="seg" data-copy="covSeg5">05 Take Over</div>
+                </div>
+                <p class="coverage-caption" data-copy="cov2Cap">Shares peer transcripts early, loses blind independence, and invites unbounded reply loops.</p>
+              </div>
+            </div>
+          </div>
+          <hr class="coverage-divider">
+          <div class="coverage-group">
+            <div class="coverage-row">
+              <div class="coverage-who">Confer</div>
+              <div>
+                <div class="segment-track show-index">
+                  <div class="seg on role-a" data-copy="covSeg1">01 Assemble</div>
+                  <div class="seg on role-a" data-copy="covSeg2">02 Dispatch</div>
+                  <div class="seg on role-a" data-copy="covSeg3">03 Queue</div>
+                  <div class="seg on accent" data-copy="covSeg4">04 Control</div>
+                  <div class="seg on accent" data-copy="covSeg5">05 Take Over</div>
+                </div>
+                <p class="coverage-caption" data-copy="cov3Cap">Host-moderated private rooms with per-seat FIFO queues, crash gates, and native CLI continuity.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="chapter" data-rail-title="Architecture" data-rail-key="railArch">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="archEyebrow">04 · SYSTEM ARCHITECTURE</div>
+        <h2 data-copy="archTitle">One standalone MCP router between the host, private seats, and native stores</h2>
+        <p class="lede"><strong class="lede-focus" data-copy="archLede1">The host never occupies an execution seat.</strong><span data-copy="archLede2"> Confer owns routing and lifecycle in memory, while </span><mark class="lede-accent" data-copy="archLede3">native CLIs remain the source of truth for transcripts</mark><span data-copy="archLede4">.</span></p>
+
+        <figure class="diagram-shell">
+          <div class="diagram-scroll" tabindex="0" role="region" aria-label="Confer system architecture diagram" data-label="archRegionLabel">
+            <img id="arch-diagram-img" class="arch-svg" src="./assets/confer-architecture.svg" width="1360" height="820" alt="Confer three-plane system architecture showing host coordinator, standalone Rust MCP router with per-seat FIFO queues and ACP v1 execution, and separated room cache, native stores, and shared workspace root">
+          </div>
+          <figcaption class="diagram-caption">
+            <span class="mobile-only-hint" data-copy="archMobileHint">Scroll sideways to view the full diagram.</span>
+            <a id="arch-diagram-link" href="./assets/confer-architecture.svg" target="_blank" rel="noopener noreferrer" data-copy="archOpenSvg">Open SVG ↗</a>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="ecosystem" class="chapter tinted" data-rail-title="Agents & Hosts" data-rail-key="railEco">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="ecoEyebrow">05 · ECOSYSTEM &amp; SETUP</div>
+        <h2 data-copy="ecoTitle">Ten execution seats and fifteen supported MCP and Skill hosts</h2>
+        <p class="lede"><span data-copy="ecoLede1">Ten coding CLIs run as both </span><strong class="lede-focus" data-copy="ecoLede2">room seats and hosts</strong><span data-copy="ecoLede3">. Five more tools install Confer as </span><mark class="lede-accent" data-copy="ecoLede4">MCP and Skill hosts</mark><span data-copy="ecoLede5"> without adding seat adapters.</span></p>
+
+        <div class="logo-group">
+          <div class="logo-group-head">
+            <span class="logo-group-tag" data-copy="ecoG1Tag">EXECUTION SEATS &amp; MCP HOSTS</span>
+            <span class="logo-group-note" data-copy="ecoG1Note">Run private room turns and host Confer rooms</span>
+          </div>
+          <div class="logo-wall" role="list" aria-label="Supported execution seats and MCP hosts" data-label="seatWallLabel">
+            <div class="logo-tile" role="listitem"><img src="./assets/logos/claude.svg" width="20" height="20" alt="Claude Code"><span>Claude Code</span></div>
+            <div class="logo-tile" role="listitem"><img src="./assets/logos/openai.svg" width="20" height="20" alt="Codex"><span>Codex</span></div>
+            <div class="logo-tile" role="listitem"><img src="./assets/logos/cursor.svg" width="20" height="20" alt="Cursor Agent"><span>Cursor Agent</span></div>
+            <div class="logo-tile" role="listitem"><img src="./assets/logos/grok.svg" width="20" height="20" alt="Grok Build"><span>Grok Build</span></div>
+            <div class="logo-tile" role="listitem"><img src="./assets/logos/antigravity.svg" width="20" height="20" alt="Antigravity CLI"><span>Antigravity CLI</span></div>
+            <div class="logo-tile" role="listitem"><img src="./assets/logos/copilot.svg" width="20" height="20" alt="GitHub Copilot CLI"><span>Copilot CLI</span></div>
+            <div class="logo-tile" role="listitem"><img src="./assets/logos/kimi.svg" width="20" height="20" alt="Kimi Code"><span>Kimi Code</span></div>
+            <div class="logo-tile" role="listitem"><img src="./assets/logos/devin.svg" width="20" height="20" alt="Devin for Terminal"><span>Devin CLI</span></div>
+            <div class="logo-tile" role="listitem"><img src="./assets/logos/opencode.svg" width="20" height="20" alt="OpenCode"><span>OpenCode</span></div>
+            <div class="logo-tile" role="listitem"><img src="./assets/logos/rx.svg" width="20" height="20" alt="Rx"><span>Rx (rxa)</span></div>
+          </div>
+        </div>
+
+        <div class="logo-group">
+          <div class="logo-group-head">
+            <span class="logo-group-tag" data-copy="ecoG2Tag">ADDITIONAL MCP &amp; SKILL HOSTS</span>
+            <span class="logo-group-note" data-copy="ecoG2Note">Host rooms and install Skills without acting as seat adapters</span>
+          </div>
+          <div class="logo-wall" role="list" aria-label="Additional MCP and Skill hosts" data-label="hostWallLabel">
+            <div class="logo-tile is-host-only" role="listitem"><img src="./assets/logos/gemini.svg" width="20" height="20" alt="Google Gemini CLI"><span>Gemini CLI</span></div>
+            <div class="logo-tile is-host-only" role="listitem"><img src="./assets/logos/qwen.svg" width="20" height="20" alt="Qwen Code"><span>Qwen Code</span></div>
+            <div class="logo-tile is-host-only" role="listitem"><img src="./assets/logos/droid.svg" width="20" height="20" alt="Factory Droid"><span>Factory Droid</span></div>
+            <div class="logo-tile is-host-only" role="listitem"><img src="./assets/logos/qoder.svg" width="20" height="20" alt="Qoder CLI"><span>Qoder CLI</span></div>
+            <div class="logo-tile is-host-only" role="listitem"><img src="./assets/logos/kiro.svg" width="20" height="20" alt="Kiro"><span>Kiro</span></div>
+          </div>
+        </div>
+
+        <div class="invariant-strip">
+          <div class="invariant-card">
+            <div class="inv-head">
+              <span class="inv-badge" aria-hidden="true">01</span>
+              <h3 data-copy="inv1Title">Decoupled installation</h3>
+            </div>
+            <p data-copy="inv1Body">MCP registration never touches Skills, and Skill installation via Kitup never alters MCP files.</p>
+          </div>
+          <div class="invariant-card">
+            <div class="inv-head">
+              <span class="inv-badge" aria-hidden="true">02</span>
+              <h3 data-copy="inv2Title">Safe config edits</h3>
+            </div>
+            <p data-copy="inv2Body">Updates only the confer entry, preserves unrelated servers, and refuses to overwrite non-stdio configs.</p>
+          </div>
+          <div class="invariant-card">
+            <div class="inv-head">
+              <span class="inv-badge" aria-hidden="true">03</span>
+              <h3 data-copy="inv3Title">Explicit file targets</h3>
+            </div>
+            <p data-copy="inv3Body">File-based hosts accept explicit selection even without a CLI binary on PATH. Auto-discovery checks PATH.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="acp-engine" class="chapter" data-rail-title="ACP Engine" data-rail-key="railAcp">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="acpEyebrow">06 · EXECUTION ENGINE</div>
+        <h2 data-copy="acpTitle">MCP on the outside, unified ACP v1 lifecycle on the inside</h2>
+        <p class="lede"><span data-copy="acpLede1">Six native ACP agents connect directly over stdio, while four headless CLIs run through </span><strong class="lede-focus" data-copy="acpLede2">in-process ACP bridges</strong><span data-copy="acpLede3"> inside one binary.</span></p>
+
+        <figure class="diagram-shell">
+          <div class="diagram-scroll" tabindex="0" role="region" aria-label="Confer ACP v1 dual-path execution engine diagram" data-label="acpRegionLabel">
+            <img id="acp-diagram-img" class="arch-svg" src="./assets/confer-acp-engine.svg" width="1360" height="660" alt="Confer ACP v1 execution engine diagram comparing six native ACP stdio seats and four in-process ACP bridges">
+          </div>
+          <figcaption class="diagram-caption">
+            <span class="mobile-only-hint" data-copy="acpMobileHint">Scroll sideways to view the full diagram.</span>
+            <a id="acp-diagram-link" href="./assets/confer-acp-engine.svg" target="_blank" rel="noopener noreferrer" data-copy="acpOpenSvg">Open SVG ↗</a>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="privacy-relay" class="chapter spotlight" data-rail-title="Privacy & Relay" data-rail-key="railPrivacy">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="privEyebrow">07 · MESSAGE PRIVACY &amp; RELAY</div>
+        <h2 data-copy="privTitle">Seats never see peer messages, so agent loops cannot start</h2>
+
+        <div class="spotlight-flow">
+          <div class="spotlight-node">
+            <div class="k" data-copy="prNode1K">01 · PRIVATE ADDRESSING</div>
+            <div class="v" data-copy="prNode1V">Independent copies only</div>
+            <div class="ui-strip">
+              <span class="ui-chip is-ok" data-copy="pr1C1">✓ Private session</span>
+              <span class="ui-chip is-no" data-copy="pr1C2">✕ Room transcript</span>
+            </div>
+            <div class="spotlight-cmd" data-copy="pr1Cmd">Unicast, multicast, or * broadcast</div>
+          </div>
+          <div class="spotlight-arrow" aria-hidden="true">+</div>
+          <div class="spotlight-node">
+            <div class="k" data-copy="prNode2K">02 · PER-TURN GUARD</div>
+            <div class="v" data-copy="prNode2V">Instructions travel every turn</div>
+            <div class="ui-strip">
+              <span class="ui-chip is-ok" data-copy="pr2C1">✓ Conflict stop</span>
+              <span class="ui-chip is-ok" data-copy="pr2C2">✓ Role rules</span>
+            </div>
+            <div class="spotlight-cmd" data-copy="pr2Cmd">Survives first-turn prompt failure</div>
+          </div>
+          <div class="spotlight-arrow" aria-hidden="true">+</div>
+          <div class="spotlight-node">
+            <div class="k" data-copy="prNode3K">03 · HOST-ONLY RELAY</div>
+            <div class="v" data-copy="prNode3V">Zero seat-to-seat channel</div>
+            <div class="ui-strip">
+              <span class="ui-chip" data-copy="pr3C1">Host</span>
+              <span class="ui-arrow" aria-hidden="true">→</span>
+              <span class="ui-chip is-ok" data-copy="pr3C2">Deliberate forward</span>
+            </div>
+            <div class="spotlight-cmd" data-copy="pr3Cmd">No unbounded agent-to-agent loops</div>
+          </div>
+        </div>
+
+        <pre class="gate-terminal"><code><span class="term-dim"># Assembled on every delivery before dispatch</span>
+<span class="term-blue">[1] Fixed preamble</span>      Do not call Confer MCP tools. Respond directly to the host.
+                        If a task premise conflicts with observed code, stop and report evidence.
+<span class="term-green">[2] Seat instructions</span>   Private role constraints visible only to this seat.
+<span class="term-amber">[3] Current message</span>     Task brief or explicit host-selected relay.</code></pre>
+      </div>
+    </section>
+
+    <section id="mcp-surface" class="chapter" data-rail-title="MCP Tools" data-rail-key="railMcp">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="mcpEyebrow">08 · MCP SURFACE &amp; CALLER GUARDRAILS</div>
+        <h2 data-copy="mcpTitle">Eight focused tools with output budgets and input circuit breakers</h2>
+
+        <div class="mcp-tool-grid">
+          <div class="mcp-tool-card">
+            <div class="mcp-tool-name">create_room</div>
+            <div class="mcp-tool-desc" data-copy="mcpT1">Normalize workspace, check readiness, create logical seats without calling models.</div>
+          </div>
+          <div class="mcp-tool-card">
+            <div class="mcp-tool-name">list_rooms</div>
+            <div class="mcp-tool-desc" data-copy="mcpT2">Inspect room metadata for current workspace or all workspaces. Never returns messages.</div>
+          </div>
+          <div class="mcp-tool-card">
+            <div class="mcp-tool-name">add_seat</div>
+            <div class="mcp-tool-desc" data-copy="mcpT3">Add one private seat to an existing room as task roles evolve.</div>
+          </div>
+          <div class="mcp-tool-card">
+            <div class="mcp-tool-name">retire_seat</div>
+            <div class="mcp-tool-desc" data-copy="mcpT4">Permanently remove a seat from addressing while keeping its native session mapping.</div>
+          </div>
+
+          <div class="mcp-tool-card is-control">
+            <div class="mcp-tool-name">send_message</div>
+            <div class="mcp-tool-desc" data-copy="mcpT5">Queue one message for targeted seats or broadcast with *. Returns delivery IDs.</div>
+          </div>
+          <div class="mcp-tool-card is-control">
+            <div class="mcp-tool-name">wait_output</div>
+            <div class="mcp-tool-desc" data-copy="mcpT6">Wait up to 600s for final answers, or pass timeout_ms: 0 for an immediate snapshot.</div>
+          </div>
+          <div class="mcp-tool-card is-control">
+            <div class="mcp-tool-name">cancel_delivery</div>
+            <div class="mcp-tool-desc" data-copy="mcpT7">Cancel queued or running deliveries in the current live MCP process.</div>
+          </div>
+          <div class="mcp-tool-card is-control">
+            <div class="mcp-tool-name">clear_uncertain_delivery</div>
+            <div class="mcp-tool-desc" data-copy="mcpT8">Explicitly unlock a seat after inspecting interrupted native work.</div>
+          </div>
+        </div>
+
+        <div class="guard-grid">
+          <div class="guard-card">
+            <h3 data-copy="mcpG1Title">Bounded inline JSON with water-filling</h3>
+            <div class="ui-metric-row">
+              <span class="ui-metric-item"><span class="ui-metric-num">≤ 8,800</span><span class="ui-metric-unit" data-copy="mcpM1">UTF-8 bytes</span></span>
+              <span class="ui-metric-item"><span class="ui-metric-num">full_output: true</span><span class="ui-metric-unit" data-copy="mcpM2">lossless readback</span></span>
+            </div>
+            <p data-copy="mcpG1Body">Strips ANSI escapes and carriage-return frames, keeps short answers intact, folds long text head-and-tail, and never writes spill files.</p>
+          </div>
+          <div class="guard-card">
+            <h3 data-copy="mcpG2Title">Untyped caller input circuit breaker</h3>
+            <div class="ui-strip">
+              <span class="ui-chip is-ok" data-copy="mcpF1">JSON string OK</span>
+              <span class="ui-chip is-no" data-copy="mcpF2">✕ Collapsed bool / null</span>
+              <span class="ui-arrow" aria-hidden="true">→</span>
+              <span class="ui-chip" data-copy="mcpF3">Concrete fallback</span>
+            </div>
+            <p data-copy="mcpG2Body">Accepts JSON-encoded nested fields and rejects corrupted scalars with the exact field path and a safe single-target fallback.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="state-split" class="chapter tinted" data-rail-title="State Split" data-rail-key="railState">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="stEyebrow">09 · STATE ARCHITECTURE</div>
+        <h2 data-copy="stTitle">Disposable room metadata, ephemeral queues, native transcripts</h2>
+        <p class="lede"><strong class="lede-focus" data-copy="stLede1">Deleting rooms.json never deletes a conversation.</strong><span data-copy="stLede2"> Confer persists only addressing pointers and leaves full history inside </span><mark class="lede-accent" data-copy="stLede3">each native CLI store</mark><span data-copy="stLede4">.</span></p>
+
+        <figure class="diagram-shell">
+          <div class="diagram-scroll" tabindex="0" role="region" aria-label="Confer three-tier state separation diagram" data-label="stateRegionLabel">
+            <img id="state-diagram-img" class="arch-svg" src="./assets/confer-state-split.svg" width="1360" height="620" alt="Confer three-tier state separation diagram showing rooms.json metadata cache, seat-locks and in-process memory, and CLI-owned native session stores">
+          </div>
+          <figcaption class="diagram-caption">
+            <span class="mobile-only-hint" data-copy="stateMobileHint">Scroll sideways to view the full diagram.</span>
+            <a id="state-diagram-link" href="./assets/confer-state-split.svg" target="_blank" rel="noopener noreferrer" data-copy="stateOpenSvg">Open SVG ↗</a>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="leases-recovery" class="chapter" data-rail-title="Leases & Crashes" data-rail-key="railLeases">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="lrEyebrow">10 · CONCURRENCY &amp; CRASH HONESTY</div>
+        <h2 data-copy="lrTitle">Cross-process seat leases block blind retries after a crash</h2>
+
+        <div class="stage-grid cols-4">
+          <article class="stage-card tone-3">
+            <div class="stage-num">01 · PER-SEAT FIFO</div>
+            <h3 data-copy="lr1Title">Parallel seats, ordered turns</h3>
+            <div class="ui-strip">
+              <span class="ui-chip is-ok" data-copy="lr1C1">Seat A ∥ Seat B</span>
+              <span class="ui-chip" data-copy="lr1C2">FIFO per seat</span>
+            </div>
+            <p data-copy="lr1Body">Each seat runs one in-process worker so follow-ups queue cleanly without blocking peer seats.</p>
+            <div class="stage-out">in-process queue</div>
+          </article>
+          <article class="stage-card tone-3">
+            <div class="stage-num">02 · FILE LEASE</div>
+            <h3 data-copy="lr2Title">Lock + active delivery ID</h3>
+            <div class="ui-strip">
+              <span class="ui-chip">seat-locks/*.lock</span>
+              <span class="ui-chip is-ok" data-copy="lr2C2">Cross-process</span>
+            </div>
+            <p data-copy="lr2Body">Before dispatch, the worker acquires an OS advisory lock and writes the active delivery ID to disk.</p>
+            <div class="stage-out">serialized seat</div>
+          </article>
+          <article class="stage-card tone-5">
+            <div class="stage-num">03 · CRASH GATE</div>
+            <h3 data-copy="lr3Title">Uncertain marker blocks sends</h3>
+            <div class="ui-strip">
+              <span class="ui-chip is-warn" data-copy="lr3C1">Unlocked + ID left</span>
+              <span class="ui-chip is-no" data-copy="lr3C2">✕ Auto-retry</span>
+            </div>
+            <p data-copy="lr3Body">If MCP exits mid-run, the lock drops while the ID stays. Confer refuses new sends to prevent duplicate edits.</p>
+            <div class="stage-out">previous_delivery_uncertain</div>
+          </article>
+          <article class="stage-card tone-4">
+            <div class="stage-num">04 · EXPLICIT CLEAR</div>
+            <h3 data-copy="lr4Title">Inspect native work first</h3>
+            <div class="ui-strip">
+              <span class="ui-chip is-ok" data-copy="lr4C1">Inspect CLI</span>
+              <span class="ui-arrow" aria-hidden="true">→</span>
+              <span class="ui-chip" data-copy="lr4C2">Clear ID</span>
+            </div>
+            <p data-copy="lr4Body">Refusals include the uncertain ID and resume command. Clearing unlocks the seat without resending.</p>
+            <div class="stage-out">clear_uncertain_delivery</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="cancel-questions" class="chapter tinted" data-rail-title="Cancel & Questions" data-rail-key="railCancel">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="cqEyebrow">11 · INTERRUPTION CONTROL</div>
+        <h2 data-copy="cqTitle">Escalating process-tree cancellation and clean question stops</h2>
+
+        <div class="compare-grid">
+          <article class="brief-card">
+            <span class="role-tag role-b" data-copy="cq1Tag">CANCEL_DELIVERY</span>
+            <h3 data-copy="cq1Title">Stop stale work without retiring the seat</h3>
+            <div class="ui-strip">
+              <span class="ui-chip" data-copy="cq1C1">Queued → drop</span>
+              <span class="ui-arrow" aria-hidden="true">→</span>
+              <span class="ui-chip is-warn" data-copy="cq1C2">Native 3s</span>
+              <span class="ui-arrow" aria-hidden="true">→</span>
+              <span class="ui-chip is-no" data-copy="cq1C3">Tree kill 8s</span>
+            </div>
+            <p data-copy="cq1Body">Tries native ACP or Codex cancellation first, then scans and terminates Unix process groups and tool descendants. Detached daemons still need host inspection.</p>
+          </article>
+
+          <article class="brief-card">
+            <span class="role-tag role-accent" data-copy="cq2Tag">AWAITING_ANSWER</span>
+            <h3 data-copy="cq2Title">Turn questions back to the host</h3>
+            <div class="ui-strip">
+              <span class="ui-chip" data-copy="cq2C1">Codex / Cursor asks</span>
+              <span class="ui-arrow" aria-hidden="true">→</span>
+              <span class="ui-chip is-ok">awaiting_answer</span>
+            </div>
+            <p data-copy="cq2Body">Confer stops the native turn cleanly and returns the question payload instead of hanging or inventing an answer. The host replies as a new turn.</p>
+          </article>
+        </div>
+
+        <pre class="gate-terminal"><code><span class="term-dim"># Escalation order on cancel_delivery(delivery_ids)</span>
+<span class="term-green">queued</span>   -&gt; marked cancelled immediately, never dispatches
+<span class="term-blue">running</span>  -&gt; native session/cancel or turn/interrupt (3s grace) + descendant scan
+<span class="term-amber">timeout</span>  -&gt; Unix process-group SIGKILL (8s cleanup cap) -&gt; marks uncertain if cleanup stalls
+<span class="term-red">honesty</span>  -&gt; cancellation stops tracked trees; it never undoes files already written</code></pre>
+      </div>
+    </section>
+
+    <section id="readiness-config" class="chapter" data-rail-title="Readiness & Config" data-rail-key="railReadiness">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="rcEyebrow">12 · READINESS &amp; MODEL PINNING</div>
+        <h2 data-copy="rcTitle">Offline local readiness checks with fail-closed model selection</h2>
+
+        <div class="matrix-wrap" tabindex="0" role="region" aria-label="Adapter readiness and configuration matrix" data-label="rcRegionLabel">
+          <table class="ownership-matrix">
+            <thead>
+              <tr>
+                <th data-copy="rcThAdapter">Adapter Group</th>
+                <th data-copy="rcThReady">Local Readiness Check</th>
+                <th data-copy="rcThModel">Model &amp; Reasoning Mapping</th>
+                <th data-copy="rcThRule">Validation Rule</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>
+                  <span data-copy="rcR1Name">Native ACP Seats</span>
+                  <span class="matrix-cmd">Cursor · Grok · Copilot · Kimi · OpenCode · Rx</span>
+                </th>
+                <td><span class="matrix-note" data-copy="rcR1Ready">Binary on PATH + local auth markers (OpenCode needs binary only)</span></td>
+                <td><span class="matrix-note" data-copy="rcR1Model">ACP config options (effort / thinking / variant); Rx uses provider/model</span></td>
+                <td><span class="badge-own role-accent" data-copy="rcR1Rule">Validate before save</span></td>
+              </tr>
+              <tr>
+                <th>
+                  <span data-copy="rcR2Name">Codex Bridge</span>
+                  <span class="matrix-cmd">codex app-server</span>
+                </th>
+                <td><span class="matrix-note" data-copy="rcR2Ready">codex executable + OPENAI_API_KEY or ~/.codex/auth.json</span></td>
+                <td><span class="matrix-note" data-copy="rcR2Model">thread/start + turn/start model &amp; effort; auto unarchive on resume</span></td>
+                <td><span class="badge-own role-a" data-copy="rcR2Rule">Native archive sync</span></td>
+              </tr>
+              <tr>
+                <th>
+                  <span data-copy="rcR3Name">CLI Bridges</span>
+                  <span class="matrix-cmd">Claude · Antigravity (gemini) · Devin</span>
+                </th>
+                <td><span class="matrix-note" data-copy="rcR3Ready">Executable + local credentials or XDG auth files</span></td>
+                <td><span class="matrix-note" data-copy="rcR3Model">CLI --model / --effort flags; Devin rejects reasoning_effort upfront</span></td>
+                <td><span class="badge-own role-a" data-copy="rcR3Rule">Fail fast locally</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout-box caution">
+          <div class="callout-label" data-copy="rcCallLabel">ZERO SILENT SUBSTITUTION</div>
+          <div class="ui-strip">
+            <span class="ui-chip is-warn" data-copy="rcChip1">locally_ready ≠ quota guaranteed</span>
+            <span class="ui-chip is-no" data-copy="rcChip2">✕ Never infer agent from model</span>
+            <span class="ui-chip is-no" data-copy="rcChip3">✕ Never replace unavailable explicit seat</span>
+          </div>
+          <p data-copy="rcCallBody">If an explicitly named agent is unavailable or misconfigured, create_room and add_seat fail without mutating room state.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="workspace-boundary" class="chapter spotlight" data-rail-title="Security Boundary" data-rail-key="railBoundary">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="wbEyebrow">13 · HONEST SECURITY BOUNDARY</div>
+        <h2 data-copy="wbTitle">Private messages are not a filesystem sandbox</h2>
+
+        <div class="spotlight-flow">
+          <div class="spotlight-node">
+            <div class="k" data-copy="wbN1K">01 · WORKSPACE LOCK</div>
+            <div class="v" data-copy="wbN1V">Git-normalized root</div>
+            <div class="ui-strip">
+              <span class="ui-chip is-ok" data-copy="wb1C1">✓ Explicit path</span>
+              <span class="ui-chip is-no" data-copy="wb1C2">✕ Server cwd</span>
+            </div>
+            <div class="spotlight-cmd" data-copy="wb1Cmd">Ignores inherited GIT_DIR &amp; GIT_WORK_TREE</div>
+          </div>
+          <div class="spotlight-arrow" aria-hidden="true">+</div>
+          <div class="spotlight-node">
+            <div class="k" data-copy="wbN2K">02 · FULL PERMISSIONS</div>
+            <div class="v" data-copy="wbN2V">Zero interactive approval stalls</div>
+            <div class="ui-strip">
+              <span class="ui-chip is-warn" data-copy="wb2C1">Headless bypass</span>
+              <span class="ui-chip" data-copy="wb2C2">Host user authority</span>
+            </div>
+            <div class="spotlight-cmd" data-copy="wb2Cmd">Seats run with the local user's permissions</div>
+          </div>
+          <div class="spotlight-arrow" aria-hidden="true">+</div>
+          <div class="spotlight-node">
+            <div class="k" data-copy="wbN3K">03 · DISK ISOLATION</div>
+            <div class="v" data-copy="wbN3V">Separate Git worktrees</div>
+            <div class="ui-strip">
+              <span class="ui-chip is-ok">gmc wt add</span>
+              <span class="ui-arrow" aria-hidden="true">→</span>
+              <span class="ui-chip is-ok" data-copy="wb3C2">1 writer / tree</span>
+            </div>
+            <div class="spotlight-cmd" data-copy="wb3Cmd">Different worktrees are different workspaces</div>
+          </div>
+        </div>
+
+        <div class="spotlight-risk">
+          <div class="label" data-copy="wbRiskLabel">CLEAN TOOLCHAIN DIVISION</div>
+          <p data-copy="wbRiskBody">Confer isolates seat messages, not files. Give parallel writers separate Git worktrees via gmc, coordinate private turns in Confer, and search cross-session history in Recall.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="tradeoffs" class="chapter" data-rail-title="Trade-offs" data-rail-key="railTradeoffs">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="trEyebrow">14 · ARCHITECTURAL TRADE-OFFS</div>
+        <h2 data-copy="trTitle">Every deliberate refusal keeps Confer small and predictable</h2>
+
+        <div class="matrix-wrap" tabindex="0" role="region" aria-label="Architectural trade-offs comparison table" data-label="trRegionLabel">
+          <table class="ownership-matrix">
+            <thead>
+              <tr>
+                <th data-copy="trThChoice">Design Dimension</th>
+                <th data-copy="trThVerdict">Verdict</th>
+                <th data-copy="trThWhy">Engineering Rationale</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>
+                  <span data-copy="trR1Name">Host-only relay vs peer mesh</span>
+                  <span class="matrix-cmd" data-copy="trR1Sub">Private seats, explicit host forwarding</span>
+                </th>
+                <td><span class="badge-own role-accent" data-copy="trR1St">Chosen</span></td>
+                <td><span class="matrix-note" data-copy="trR1Why">Preserves blind research and independent code review while structurally eliminating agent-to-agent reply loops.</span></td>
+              </tr>
+              <tr>
+                <th>
+                  <span data-copy="trR2Name">PTY / tmux terminal scraping</span>
+                  <span class="matrix-cmd" data-copy="trR2Sub">Screen parsing vs ACP &amp; JSON bridges</span>
+                </th>
+                <td><span class="badge-reject" data-copy="trR2St">Not chosen</span></td>
+                <td><span class="matrix-note" data-copy="trR2Why">Terminal scraping breaks on UI redraws and cannot guarantee session ID capture or clean turn completion.</span></td>
+              </tr>
+              <tr>
+                <th>
+                  <span data-copy="trR3Name">SQLite transcript database</span>
+                  <span class="matrix-cmd" data-copy="trR3Sub">Second chat store inside Confer</span>
+                </th>
+                <td><span class="badge-reject" data-copy="trR3St">Not chosen</span></td>
+                <td><span class="matrix-note" data-copy="trR3Why">Native CLI stores already own transcripts. Duplicating them adds sync drift; cross-session indexing belongs to Recall.</span></td>
+              </tr>
+              <tr>
+                <th>
+                  <span data-copy="trR4Name">Background daemon &amp; idle pool</span>
+                  <span class="matrix-cmd" data-copy="trR4Sub">Always-on supervisor service</span>
+                </th>
+                <td><span class="badge-defer" data-copy="trR4St">Deferred</span></td>
+                <td><span class="matrix-note" data-copy="trR4Why">On-demand per-delivery processes avoid stale auth, orphan workers, and lifecycle ops until streaming steering proves necessary.</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="skills-workflow" class="chapter tinted" data-rail-title="Skills & Workflow" data-rail-key="railWorkflow">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="wfEyebrow">15 · AGENT SKILLS &amp; WORKFLOW</div>
+        <h2 data-copy="wfTitle">Bundled Skills turn eight low-level tools into disciplined teamwork</h2>
+
+        <div class="ext-split">
+          <div class="stack-note">
+            <span class="ext-kind-pill" data-copy="wfPill1">BUNDLED · CONFER SKILL</span>
+            <h3 data-copy="wfCard1Title">Core room hygiene (confer skill install)</h3>
+            <p data-copy="wfCard1Body">Teaches any host how to resolve model families, verify workspaces, keep research blind, recover uncertain leases, and print resume commands.</p>
+          </div>
+          <div class="stack-note">
+            <span class="ext-kind-pill is-neutral" data-copy="wfPill2">OPTIONAL · DUO PLAYBOOK</span>
+            <h3 data-copy="wfCard2Title">Role-graded collaboration (skills/duo)</h3>
+            <p data-copy="wfCard2Body">Grades tasks across Research, Architect, Build Standard, Review, and Ops, enforcing one worktree per writer and fresh-context independent review.</p>
+          </div>
+        </div>
+
+        <figure class="diagram-shell is-compact">
+          <div class="diagram-scroll" tabindex="0" role="region" aria-label="Multi-agent workflow across Confer, gmc, and Recall" data-label="wfRegionLabel">
+            <img id="workflow-diagram-img" class="arch-svg" src="./assets/confer-workflow-loop.svg" width="1360" height="580" alt="Four-stage collaboration pipeline combining Confer blind research, architect consultation, gmc worktree build isolation, and fresh review with Recall history lookup">
+          </div>
+          <figcaption class="diagram-caption">
+            <span class="mobile-only-hint" data-copy="wfMobileHint">Scroll sideways to view the full workflow.</span>
+            <a id="workflow-diagram-link" href="./assets/confer-workflow-loop.svg" target="_blank" rel="noopener noreferrer" data-copy="wfOpenSvg">Open SVG ↗</a>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="capabilities" class="chapter" data-rail-title="Capabilities" data-rail-key="railCaps">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="capEyebrow">16 · CAPABILITIES &amp; ROADMAP BOUNDARY</div>
+        <h2 data-copy="capTitle">What ships today, separated cleanly from uncommitted explorations</h2>
+
+        <div class="cap-domains" aria-hidden="true">
+          <div class="cap-domain-tag tone-blue"><span class="cap-dot"></span><span data-copy="capD1">Room &amp; Seats</span></div>
+          <div class="cap-domain-tag tone-purple"><span class="cap-dot"></span><span data-copy="capD2">ACP &amp; Bridges</span></div>
+          <div class="cap-domain-tag tone-teal"><span class="cap-dot"></span><span data-copy="capD3">Protocol Guards</span></div>
+          <div class="cap-domain-tag tone-green"><span class="cap-dot"></span><span data-copy="capD4">Safety &amp; Recovery</span></div>
+          <div class="cap-domain-tag tone-amber"><span class="cap-dot"></span><span data-copy="capD5">Setup &amp; Visibility</span></div>
+        </div>
+
+        <div class="cap-matrix">
+          <div class="cap-cell tone-blue">
+            <div class="cap-head"><span class="cap-name" data-copy="cap01T">Host Outside Seats</span></div>
+            <div class="cap-sub" data-copy="cap01S">target_size counts seats only</div>
+          </div>
+          <div class="cap-cell tone-blue">
+            <div class="cap-head"><span class="cap-name" data-copy="cap02T">Repeatable Agents</span></div>
+            <div class="cap-sub" data-copy="cap02S">Same model on multiple seats</div>
+          </div>
+          <div class="cap-cell tone-blue">
+            <div class="cap-head"><span class="cap-name" data-copy="cap03T">Dynamic Roster</span></div>
+            <div class="cap-sub" data-copy="cap03S">add_seat &amp; irreversible retire</div>
+          </div>
+          <div class="cap-cell tone-blue">
+            <div class="cap-head"><span class="cap-name" data-copy="cap04T">Workspace Binding</span></div>
+            <div class="cap-sub" data-copy="cap04S">Git root match blocks misroutes</div>
+          </div>
+
+          <div class="cap-cell tone-purple">
+            <div class="cap-head"><span class="cap-name" data-copy="cap05T">Native ACP stdio</span></div>
+            <div class="cap-sub" data-copy="cap05S">Cursor, Grok, Copilot, Kimi, OpenCode, Rx</div>
+          </div>
+          <div class="cap-cell tone-purple">
+            <div class="cap-head"><span class="cap-name" data-copy="cap06T">In-Process Bridges</span></div>
+            <div class="cap-sub" data-copy="cap06S">Codex, Claude, Antigravity, Devin</div>
+          </div>
+          <div class="cap-cell tone-purple">
+            <div class="cap-head"><span class="cap-name" data-copy="cap07T">Model &amp; Effort Pin</span></div>
+            <div class="cap-sub" data-copy="cap07S">Validated locally before write</div>
+          </div>
+          <div class="cap-cell tone-purple">
+            <div class="cap-head"><span class="cap-name" data-copy="cap08T">Codex Thread Archive</span></div>
+            <div class="cap-sub" data-copy="cap08S">Archive on retire, unarchive on resume</div>
+          </div>
+
+          <div class="cap-cell tone-teal">
+            <div class="cap-head"><span class="cap-name" data-copy="cap09T">Water-Filling Cap</span></div>
+            <div class="cap-sub" data-copy="cap09S">Inline JSON budget + full_output</div>
+          </div>
+          <div class="cap-cell tone-teal">
+            <div class="cap-head"><span class="cap-name" data-copy="cap10T">Input Circuit Breaker</span></div>
+            <div class="cap-sub" data-copy="cap10S">Guards untyped MCP callers</div>
+          </div>
+          <div class="cap-cell tone-teal">
+            <div class="cap-head"><span class="cap-name" data-copy="cap11T">ANSI &amp; CR Scrub</span></div>
+            <div class="cap-sub" data-copy="cap11S">Clean rendered answers &amp; errors</div>
+          </div>
+          <div class="cap-cell tone-teal">
+            <div class="cap-head"><span class="cap-name" data-copy="cap12T">Conflict Preamble</span></div>
+            <div class="cap-sub" data-copy="cap12S">Instructs seats to stop on false premises</div>
+          </div>
+
+          <div class="cap-cell tone-green">
+            <div class="cap-head"><span class="cap-name" data-copy="cap13T">Cross-Process Lease</span></div>
+            <div class="cap-sub" data-copy="cap13S">Serializes seats &amp; detects crashes</div>
+          </div>
+          <div class="cap-cell tone-green">
+            <div class="cap-head"><span class="cap-name" data-copy="cap14T">Tree Cancellation</span></div>
+            <div class="cap-sub" data-copy="cap14S">Native cancel + Unix group kill</div>
+          </div>
+          <div class="cap-cell tone-green">
+            <div class="cap-head"><span class="cap-name" data-copy="cap15T">Question Handoff</span></div>
+            <div class="cap-sub" data-copy="cap15S">Codex &amp; Cursor awaiting_answer</div>
+          </div>
+          <div class="cap-cell tone-green">
+            <div class="cap-head"><span class="cap-name" data-copy="cap16T">Secret Redaction</span></div>
+            <div class="cap-sub" data-copy="cap16S">Strips local keys from stderr errors</div>
+          </div>
+
+          <div class="cap-cell tone-amber">
+            <div class="cap-head"><span class="cap-name" data-copy="cap17T">Paired Installers</span></div>
+            <div class="cap-sub" data-copy="cap17S">Dry-run MCP &amp; Kitup Skill setup</div>
+          </div>
+          <div class="cap-cell tone-amber">
+            <div class="cap-head"><span class="cap-name" data-copy="cap18T">Live Status CLI</span></div>
+            <div class="cap-sub" data-copy="cap18S">PIDs, parent host, running seats</div>
+          </div>
+          <div class="cap-cell tone-amber">
+            <div class="cap-head"><span class="cap-name" data-copy="cap19T">CLI Takeover</span></div>
+            <div class="cap-sub" data-copy="cap19S">Exact cd &amp;&amp; resume command</div>
+          </div>
+          <div class="cap-cell tone-amber">
+            <div class="cap-head"><span class="cap-name" data-copy="cap20T">Strict Merge Gate</span></div>
+            <div class="cap-sub" data-copy="cap20S">audit · fmt · clippy · tests</div>
+          </div>
+        </div>
+
+        <div class="callout-box caution">
+          <div class="callout-label" data-copy="futLabel">EXPLORATIONS ONLY · NOT IMPLEMENTED</div>
+          <div class="ui-strip">
+            <span class="ui-chip is-warn" data-copy="futC1">Bounded mid-run progress summaries</span>
+            <span class="ui-chip is-warn" data-copy="futC2">Native turn steering (separate from cancel)</span>
+          </div>
+          <p data-copy="futBody">Tracked in docs/features.md as future explorations, only to be built if real tasks prove waiting for final answers creates avoidable rework.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart" class="chapter tinted" data-rail-title="Quick Start" data-rail-key="railQuick">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="qsEyebrow">17 · QUICK START &amp; LIVE OBSERVATION</div>
+        <h2 data-copy="qsTitle">Ready in three setup commands, observable in one</h2>
+
+        <div class="quickstart-compact">
+          <div class="qs-step is-primary">
+            <div class="qs-head"><span class="qs-num">01</span><h3 data-copy="qs1Title">Install binary</h3></div>
+            <code class="cmd-inline">brew install samzong/tap/confer</code>
+          </div>
+          <div class="qs-step">
+            <div class="qs-head"><span class="qs-num">02</span><h3 data-copy="qs2Title">Register MCP hosts</h3></div>
+            <code class="cmd-inline">confer mcp install</code>
+          </div>
+          <div class="qs-step">
+            <div class="qs-head"><span class="qs-num">03</span><h3 data-copy="qs3Title">Install bundled Skill</h3></div>
+            <code class="cmd-inline">confer skill install --scope user --yes</code>
+          </div>
+          <div class="qs-step">
+            <div class="qs-head"><span class="qs-num">04</span><h3 data-copy="qs4Title">Observe live seats</h3></div>
+            <code class="cmd-inline">confer status</code>
+          </div>
+        </div>
+
+        <pre class="gate-terminal"><code><span class="term-dim">$ confer status</span>
+<span class="term-blue">── MCP PROCESSES ──</span>
+PID    PARENT  UPTIME
+48210  claude     14m
+
+<span class="term-green">── RUNNING SEATS ──</span>
+ROOM           PROJECT            SEAT       AGENT   MODEL       EFFORT
+auth-refactor  ~/git/acme/api     architect  codex   gpt-5.6-sol high
+auth-refactor  ~/git/acme/api     reviewer   claude  opus        high</code></pre>
+      </div>
+    </section>
+
+    <section id="opensource" class="chapter" data-rail-title="Open Source" data-rail-key="railOss">
+      <div class="chapter-inner">
+        <div class="eyebrow" data-copy="ossEyebrow">18 · OPEN SOURCE</div>
+        <h2 data-copy="ossTitle">MIT open source, zero daemon, local-first by contract</h2>
+        <p class="lede"><span data-copy="ossLede1">Read the specification, inspect the adapters, or star Confer on GitHub.</span></p>
+
+        <div class="oss-layout">
+          <div class="oss-hero-card">
+            <div class="oss-hero-main">
+              <div class="oss-pill-row">
+                <span class="oss-pill">MACOS · LINUX</span>
+                <span class="oss-pill">HOMEBREW</span>
+              </div>
+              <div class="oss-repo-head">
+                <img class="oss-repo-logo" src="./assets/favicon.svg" width="36" height="36" alt="Confer logo">
+                <h3>samzong/confer</h3>
+              </div>
+              <p class="oss-desc" data-copy="ossDesc">Standalone Rust MCP server for host-moderated private coding-agent rooms over ACP v1.</p>
+
+              <div class="oss-quick-links">
+                <a href="https://github.com/samzong/confer/blob/main/README.md" target="_blank" rel="noopener noreferrer" data-copy="ossLinkReadme">README</a>
+                <span aria-hidden="true">·</span>
+                <a href="https://github.com/samzong/confer/blob/main/docs/SPEC.md" target="_blank" rel="noopener noreferrer" data-copy="ossLinkSpec">SPEC.md</a>
+                <span aria-hidden="true">·</span>
+                <a href="https://github.com/samzong/confer/blob/main/skills/confer/SKILL.md" target="_blank" rel="noopener noreferrer" data-copy="ossLinkSkill">Confer Skill</a>
+                <span aria-hidden="true">·</span>
+                <a href="https://github.com/samzong/confer/blob/main/skills/duo/SKILL.md" target="_blank" rel="noopener noreferrer" data-copy="ossLinkDuo">Duo Skill</a>
+                <span aria-hidden="true">·</span>
+                <a href="https://github.com/samzong/confer/issues" target="_blank" rel="noopener noreferrer" data-copy="ossLinkIssues">Issues</a>
+              </div>
+            </div>
+
+            <div class="oss-cta-row">
+              <a class="oss-btn-star" href="https://github.com/samzong/confer" target="_blank" rel="noopener noreferrer" data-copy="ossStar">★ Star on GitHub</a>
+              <a class="oss-btn-release" href="https://github.com/samzong/confer/releases/latest" target="_blank" rel="noopener noreferrer" data-copy="ossReleases">Releases ↗</a>
+            </div>
+          </div>
+
+          <div class="oss-qr-card">
+            <a class="oss-qr-frame" href="https://github.com/samzong/confer" target="_blank" rel="noopener noreferrer">
+              <img src="./assets/confer-github-qr.svg" width="140" height="140" alt="QR code linking to https://github.com/samzong/confer">
+            </a>
+            <span class="oss-qr-label" data-copy="ossQrLabel">SCAN FOR GITHUB</span>
+            <span class="oss-qr-sub">github.com/samzong/confer</span>
+          </div>
+        </div>
+
+        <div class="team-bridge">
+          <span class="team-bridge-label" data-copy="bridgeLabel">LOCAL AGENT TOOLCHAIN</span>
+          <p data-copy="bridgeBody">Each tool keeps one sharp job: Confer coordinates private live rooms, gmc isolates parallel Git worktrees on disk, and Recall indexes and searches history across every agent.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
