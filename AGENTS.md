@@ -19,3 +19,7 @@ Not covered by any check: driving a real agent CLI through an adapter (needs the
 Human review owns: changes to the contract in `docs/SPEC.md`, per-agent permission flags, session resume semantics, and anything that widens what a seat may do in the room workspace.
 
 Required status checks: none enforced as of 2026-10-12; `main` has no branch protection or ruleset. Ledger: Issues labeled `gate-miss` and `gate-false-block`.
+
+## Boundaries
+
+`docs/confer-overview/` is an external briefing snapshot, not per-PR live documentation. Routine feature, fix, and adapter pull requests do not need to update it. Before talks or minor and major releases, run `git log <confer-snapshot-commit>..HEAD --stat` to read changes since the `confer-snapshot-commit` meta tag in `docs/confer-overview/index.html` and refresh the deck. `.local/` is local workspace storage, not an architecture source.

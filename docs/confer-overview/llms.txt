@@ -1,0 +1,630 @@
+# Confer Overview
+
+[Confer logo]
+
+Confer / OVERVIEW
+
+# Coordinate local coding agents in one controlled room
+
+Run installed coding CLIs as private seats over stdio MCP. The host decomposes work, controls every relay, and keeps full transcripts inside each native tool.
+
+LICENSE MIT Open Source
+
+COVERAGE 10 execution seats · 15 setup hosts
+
+RUNTIME Single Rust binary · Zero daemon
+
+PROTOCOL stdio MCP · Internal ACP v1
+
+[github.com/samzong/confer](https://github.com/samzong/confer) Press ↓ ↑ to navigate · Press F for fullscreen
+
+02 · PROBLEM
+
+## Manual copy-paste breaks context. Open group chats break independence.
+
+Engineers already keep multiple coding CLIs authenticated on one machine. Combining them without structure creates three failure modes.
+
+TERMINAL COPY-PASTE
+
+### Humans become slow message relays
+
+Window A ─✕→ Window B
+
+Moving prompts and diffs by hand drops file paths, constraints, and session links.
+
+SHARED GROUP CHAT
+
+### Peers anchor on drafts and loop forever
+
+✕ Groupthink ✕ Peer loops
+
+When seats read each other early, blind reviews turn into agreement and runaway turns.
+
+AD-HOC WRAPPERS
+
+### Shell scripts lose sessions and retry blindly
+
+Crash → ✕ Blind retry
+
+Re-running a failed command can duplicate file edits or silently swap the requested model.
+
+03 · POSITIONING
+
+## Five stages from room assembly to native CLI takeover
+
+STAGE 01
+
+### Assemble
+
+Bind a Git worktree root and check local CLI readiness without model calls.
+
+create_room
+
+STAGE 02
+
+### Dispatch
+
+Send independent copies to one seat, selected seats, or all active seats.
+
+send_message
+
+STAGE 03
+
+### Queue
+
+Run different seats in parallel while keeping per-seat FIFO order.
+
+per-seat FIFO
+
+STAGE 04
+
+### Control
+
+Stop stale turns, handle seat questions, and gate crash uncertainty.
+
+cancel · clear
+
+STAGE 05
+
+### Take Over
+
+Open any idle seat directly inside its native interactive terminal.
+
+resume_command
+
+Manual Copy-Paste
+
+01 Assemble
+
+02 Dispatch
+
+03 Queue
+
+04 Control
+
+05 Take Over
+
+Keeps native terminals interactive but forces humans to shuttle every prompt and diff.
+
+Open Group Chat
+
+01 Assemble
+
+02 Dispatch
+
+03 Queue
+
+04 Control
+
+05 Take Over
+
+Shares peer transcripts early, loses blind independence, and invites unbounded reply loops.
+
+Confer
+
+01 Assemble
+
+02 Dispatch
+
+03 Queue
+
+04 Control
+
+05 Take Over
+
+Host-moderated private rooms with per-seat FIFO queues, crash gates, and native CLI continuity.
+
+04 · SYSTEM ARCHITECTURE
+
+## One standalone MCP router between the host, private seats, and native stores
+
+The host never occupies an execution seat. Confer owns routing and lifecycle in memory, while native CLIs remain the source of truth for transcripts.
+
+[Confer three-plane system architecture showing host coordinator, standalone Rust MCP router with per-seat FIFO queues and ACP v1 execution, and separated room cache, native stores, and shared workspace root]
+
+Scroll sideways to view the full diagram. [Open SVG ↗](./assets/confer-architecture.svg)
+
+05 · ECOSYSTEM & SETUP
+
+## Ten execution seats and fifteen supported MCP and Skill hosts
+
+Ten coding CLIs run as both room seats and hosts. Five more tools install Confer as MCP and Skill hosts without adding seat adapters.
+
+EXECUTION SEATS & MCP HOSTS Run private room turns and host Confer rooms
+
+[Claude Code]Claude Code
+
+[Codex]Codex
+
+[Cursor Agent]Cursor Agent
+
+[Grok Build]Grok Build
+
+[Antigravity CLI]Antigravity CLI
+
+[GitHub Copilot CLI]Copilot CLI
+
+[Kimi Code]Kimi Code
+
+[Devin for Terminal]Devin CLI
+
+[OpenCode]OpenCode
+
+[Rx]Rx (rxa)
+
+ADDITIONAL MCP & SKILL HOSTS Host rooms and install Skills without acting as seat adapters
+
+[Google Gemini CLI]Gemini CLI
+
+[Qwen Code]Qwen Code
+
+[Factory Droid]Factory Droid
+
+[Qoder CLI]Qoder CLI
+
+[Kiro]Kiro
+
+01
+
+### Decoupled installation
+
+MCP registration never touches Skills, and Skill installation via Kitup never alters MCP files.
+
+02
+
+### Safe config edits
+
+Updates only the confer entry, preserves unrelated servers, and refuses to overwrite non-stdio configs.
+
+03
+
+### Explicit file targets
+
+File-based hosts accept explicit selection even without a CLI binary on PATH. Auto-discovery checks PATH.
+
+06 · EXECUTION ENGINE
+
+## MCP on the outside, unified ACP v1 lifecycle on the inside
+
+Six native ACP agents connect directly over stdio, while four headless CLIs run through in-process ACP bridges inside one binary.
+
+[Confer ACP v1 execution engine diagram comparing six native ACP stdio seats and four in-process ACP bridges]
+
+Scroll sideways to view the full diagram. [Open SVG ↗](./assets/confer-acp-engine.svg)
+
+07 · MESSAGE PRIVACY & RELAY
+
+## Seats never see peer messages, so agent loops cannot start
+
+01 · PRIVATE ADDRESSING
+
+Independent copies only
+
+✓ Private session ✕ Room transcript
+
+Unicast, multicast, or * broadcast
+
++
+
+02 · PER-TURN GUARD
+
+Instructions travel every turn
+
+✓ Conflict stop ✓ Role rules
+
+Survives first-turn prompt failure
+
++
+
+03 · HOST-ONLY RELAY
+
+Zero seat-to-seat channel
+
+Host → Deliberate forward
+
+No unbounded agent-to-agent loops
+
+```
+# Assembled on every delivery before dispatch
+[1] Fixed preamble      Do not call Confer MCP tools. Respond directly to the host.
+                        If a task premise conflicts with observed code, stop and report evidence.
+[2] Seat instructions   Private role constraints visible only to this seat.
+[3] Current message     Task brief or explicit host-selected relay.
+```
+
+08 · MCP SURFACE & CALLER GUARDRAILS
+
+## Eight focused tools with output budgets and input circuit breakers
+
+create_room
+
+Normalize workspace, check readiness, create logical seats without calling models.
+
+list_rooms
+
+Inspect room metadata for current workspace or all workspaces. Never returns messages.
+
+add_seat
+
+Add one private seat to an existing room as task roles evolve.
+
+retire_seat
+
+Permanently remove a seat from addressing while keeping its native session mapping.
+
+send_message
+
+Queue one message for targeted seats or broadcast with *. Returns delivery IDs.
+
+wait_output
+
+Wait up to 600s for final answers, or pass timeout_ms: 0 for an immediate snapshot.
+
+cancel_delivery
+
+Cancel queued or running deliveries in the current live MCP process.
+
+clear_uncertain_delivery
+
+Explicitly unlock a seat after inspecting interrupted native work.
+
+### Bounded inline JSON with water-filling
+
+≤ 8,800UTF-8 bytes full_output: truelossless readback
+
+Strips ANSI escapes and carriage-return frames, keeps short answers intact, folds long text head-and-tail, and never writes spill files.
+
+### Untyped caller input circuit breaker
+
+JSON string OK ✕ Collapsed bool / null → Concrete fallback
+
+Accepts JSON-encoded nested fields and rejects corrupted scalars with the exact field path and a safe single-target fallback.
+
+09 · STATE ARCHITECTURE
+
+## Disposable room metadata, ephemeral queues, native transcripts
+
+Deleting rooms.json never deletes a conversation. Confer persists only addressing pointers and leaves full history inside each native CLI store.
+
+[Confer three-tier state separation diagram showing rooms.json metadata cache, seat-locks and in-process memory, and CLI-owned native session stores]
+
+Scroll sideways to view the full diagram. [Open SVG ↗](./assets/confer-state-split.svg)
+
+10 · CONCURRENCY & CRASH HONESTY
+
+## Cross-process seat leases block blind retries after a crash
+
+01 · PER-SEAT FIFO
+
+### Parallel seats, ordered turns
+
+Seat A ∥ Seat B FIFO per seat
+
+Each seat runs one in-process worker so follow-ups queue cleanly without blocking peer seats.
+
+in-process queue
+
+02 · FILE LEASE
+
+### Lock + active delivery ID
+
+seat-locks/*.lock Cross-process
+
+Before dispatch, the worker acquires an OS advisory lock and writes the active delivery ID to disk.
+
+serialized seat
+
+03 · CRASH GATE
+
+### Uncertain marker blocks sends
+
+Unlocked + ID left ✕ Auto-retry
+
+If MCP exits mid-run, the lock drops while the ID stays. Confer refuses new sends to prevent duplicate edits.
+
+previous_delivery_uncertain
+
+04 · EXPLICIT CLEAR
+
+### Inspect native work first
+
+Inspect CLI → Clear ID
+
+Refusals include the uncertain ID and resume command. Clearing unlocks the seat without resending.
+
+clear_uncertain_delivery
+
+11 · INTERRUPTION CONTROL
+
+## Escalating process-tree cancellation and clean question stops
+
+CANCEL_DELIVERY
+
+### Stop stale work without retiring the seat
+
+Queued → drop → Native 3s → Tree kill 8s
+
+Tries native ACP or Codex cancellation first, then scans and terminates Unix process groups and tool descendants. Detached daemons still need host inspection.
+
+AWAITING_ANSWER
+
+### Turn questions back to the host
+
+Codex / Cursor asks → awaiting_answer
+
+Confer stops the native turn cleanly and returns the question payload instead of hanging or inventing an answer. The host replies as a new turn.
+
+```
+# Escalation order on cancel_delivery(delivery_ids)
+queued   -> marked cancelled immediately, never dispatches
+running  -> native session/cancel or turn/interrupt (3s grace) + descendant scan
+timeout  -> Unix process-group SIGKILL (8s cleanup cap) -> marks uncertain if cleanup stalls
+honesty  -> cancellation stops tracked trees; it never undoes files already written
+```
+
+12 · READINESS & MODEL PINNING
+
+## Offline local readiness checks with fail-closed model selection
+
+| Adapter Group | Local Readiness Check | Model & Reasoning Mapping | Validation Rule |
+| --- | --- | --- | --- |
+| Native ACP Seats Cursor · Grok · Copilot · Kimi · OpenCode · Rx | Binary on PATH + local auth markers (OpenCode needs binary only) | ACP config options (effort / thinking / variant); Rx uses provider/model | Validate before save |
+| Codex Bridge codex app-server | codex executable + OPENAI_API_KEY or ~/.codex/auth.json | thread/start + turn/start model & effort; auto unarchive on resume | Native archive sync |
+| CLI Bridges Claude · Antigravity (gemini) · Devin | Executable + local credentials or XDG auth files | CLI --model / --effort flags; Devin rejects reasoning_effort upfront | Fail fast locally |
+
+ZERO SILENT SUBSTITUTION
+
+locally_ready ≠ quota guaranteed ✕ Never infer agent from model ✕ Never replace unavailable explicit seat
+
+If an explicitly named agent is unavailable or misconfigured, create_room and add_seat fail without mutating room state.
+
+13 · HONEST SECURITY BOUNDARY
+
+## Private messages are not a filesystem sandbox
+
+01 · WORKSPACE LOCK
+
+Git-normalized root
+
+✓ Explicit path ✕ Server cwd
+
+Ignores inherited GIT_DIR & GIT_WORK_TREE
+
++
+
+02 · FULL PERMISSIONS
+
+Zero interactive approval stalls
+
+Headless bypass Host user authority
+
+Seats run with the local user's permissions
+
++
+
+03 · DISK ISOLATION
+
+Separate Git worktrees
+
+gmc wt add → 1 writer / tree
+
+Different worktrees are different workspaces
+
+CLEAN TOOLCHAIN DIVISION
+
+Confer isolates seat messages, not files. Give parallel writers separate Git worktrees via gmc, coordinate private turns in Confer, and search cross-session history in Recall.
+
+14 · ARCHITECTURAL TRADE-OFFS
+
+## Every deliberate refusal keeps Confer small and predictable
+
+| Design Dimension | Verdict | Engineering Rationale |
+| --- | --- | --- |
+| Host-only relay vs peer mesh Private seats, explicit host forwarding | Chosen | Preserves blind research and independent code review while structurally eliminating agent-to-agent reply loops. |
+| PTY / tmux terminal scraping Screen parsing vs ACP & JSON bridges | Not chosen | Terminal scraping breaks on UI redraws and cannot guarantee session ID capture or clean turn completion. |
+| SQLite transcript database Second chat store inside Confer | Not chosen | Native CLI stores already own transcripts. Duplicating them adds sync drift; cross-session indexing belongs to Recall. |
+| Background daemon & idle pool Always-on supervisor service | Deferred | On-demand per-delivery processes avoid stale auth, orphan workers, and lifecycle ops until streaming steering proves necessary. |
+
+15 · AGENT SKILLS & WORKFLOW
+
+## Bundled Skills turn eight low-level tools into disciplined teamwork
+
+BUNDLED · CONFER SKILL
+
+### Core room hygiene (confer skill install)
+
+Teaches any host how to resolve model families, verify workspaces, keep research blind, recover uncertain leases, and print resume commands.
+
+OPTIONAL · DUO PLAYBOOK
+
+### Role-graded collaboration (skills/duo)
+
+Grades tasks across Research, Architect, Build Standard, Review, and Ops, enforcing one worktree per writer and fresh-context independent review.
+
+[Four-stage collaboration pipeline combining Confer blind research, architect consultation, gmc worktree build isolation, and fresh review with Recall history lookup]
+
+Scroll sideways to view the full workflow. [Open SVG ↗](./assets/confer-workflow-loop.svg)
+
+16 · CAPABILITIES & ROADMAP BOUNDARY
+
+## What ships today, separated cleanly from uncommitted explorations
+
+Room & Seats
+
+ACP & Bridges
+
+Protocol Guards
+
+Safety & Recovery
+
+Setup & Visibility
+
+Host Outside Seats
+
+target_size counts seats only
+
+Repeatable Agents
+
+Same model on multiple seats
+
+Dynamic Roster
+
+add_seat & irreversible retire
+
+Workspace Binding
+
+Git root match blocks misroutes
+
+Native ACP stdio
+
+Cursor, Grok, Copilot, Kimi, OpenCode, Rx
+
+In-Process Bridges
+
+Codex, Claude, Antigravity, Devin
+
+Model & Effort Pin
+
+Validated locally before write
+
+Codex Thread Archive
+
+Archive on retire, unarchive on resume
+
+Water-Filling Cap
+
+Inline JSON budget + full_output
+
+Input Circuit Breaker
+
+Guards untyped MCP callers
+
+ANSI & CR Scrub
+
+Clean rendered answers & errors
+
+Conflict Preamble
+
+Instructs seats to stop on false premises
+
+Cross-Process Lease
+
+Serializes seats & detects crashes
+
+Tree Cancellation
+
+Native cancel + Unix group kill
+
+Question Handoff
+
+Codex & Cursor awaiting_answer
+
+Secret Redaction
+
+Strips local keys from stderr errors
+
+Paired Installers
+
+Dry-run MCP & Kitup Skill setup
+
+Live Status CLI
+
+PIDs, parent host, running seats
+
+CLI Takeover
+
+Exact cd && resume command
+
+Strict Merge Gate
+
+audit · fmt · clippy · tests
+
+EXPLORATIONS ONLY · NOT IMPLEMENTED
+
+Bounded mid-run progress summaries Native turn steering (separate from cancel)
+
+Tracked in docs/features.md as future explorations, only to be built if real tasks prove waiting for final answers creates avoidable rework.
+
+17 · QUICK START & LIVE OBSERVATION
+
+## Ready in three setup commands, observable in one
+
+01
+
+### Install binary
+
+`brew install samzong/tap/confer`
+
+02
+
+### Register MCP hosts
+
+`confer mcp install`
+
+03
+
+### Install bundled Skill
+
+`confer skill install --scope user --yes`
+
+04
+
+### Observe live seats
+
+`confer status`
+
+```
+$ confer status
+── MCP PROCESSES ──
+PID    PARENT  UPTIME
+48210  claude     14m
+
+── RUNNING SEATS ──
+ROOM           PROJECT            SEAT       AGENT   MODEL       EFFORT
+auth-refactor  ~/git/acme/api     architect  codex   gpt-5.6-sol high
+auth-refactor  ~/git/acme/api     reviewer   claude  opus        high
+```
+
+18 · OPEN SOURCE
+
+## MIT open source, zero daemon, local-first by contract
+
+Read the specification, inspect the adapters, or star Confer on GitHub.
+
+MACOS · LINUX HOMEBREW
+
+[Confer logo]
+
+### samzong/confer
+
+Standalone Rust MCP server for host-moderated private coding-agent rooms over ACP v1.
+
+[README](https://github.com/samzong/confer/blob/main/README.md) · [SPEC.md](https://github.com/samzong/confer/blob/main/docs/SPEC.md) · [Confer Skill](https://github.com/samzong/confer/blob/main/skills/confer/SKILL.md) · [Duo Skill](https://github.com/samzong/confer/blob/main/skills/duo/SKILL.md) · [Issues](https://github.com/samzong/confer/issues)
+
+[★ Star on GitHub](https://github.com/samzong/confer) [Releases ↗](https://github.com/samzong/confer/releases/latest)
+
+[[QR code linking to https://github.com/samzong/confer]](https://github.com/samzong/confer) SCAN FOR GITHUB github.com/samzong/confer
+
+LOCAL AGENT TOOLCHAIN
+
+Each tool keeps one sharp job: Confer coordinates private live rooms, gmc isolates parallel Git worktrees on disk, and Recall indexes and searches history across every agent.

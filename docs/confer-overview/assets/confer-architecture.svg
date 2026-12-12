@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" data-blueprint-diagram="true" viewBox="0 0 1360 820" role="img" aria-labelledby="cf-arch-en-title cf-arch-en-desc" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" text-rendering="geometricPrecision">
+  <title id="cf-arch-en-title">Confer System Architecture</title>
+  <desc id="cf-arch-en-desc">Three-plane local multi-agent architecture showing the host coordinator outside execution seats, the Confer single Rust binary over stdio MCP with eight tools, private per-seat FIFO queues, and unified ACP v1 execution, and three separated bottom planes for disposable room metadata, native agent CLIs and session stores, and the shared workspace root.</desc>
+  <defs>
+    <pattern id="cf-en-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#94a3b8" opacity="0.22"/>
+    </pattern>
+    <marker id="cf-en-arr-indigo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#2a357a"/>
+    </marker>
+    <marker id="cf-en-arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#0a7a4e"/>
+    </marker>
+    <marker id="cf-en-arr-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#6b4aa8"/>
+    </marker>
+    <marker id="cf-en-arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#9e5c00"/>
+    </marker>
+    <style>
+      .kicker { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; fill: #2a357a; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .title { font-size: 23px; font-weight: 700; fill: #0a0a0f; }
+      .subtitle { font-size: 13.5px; font-weight: 500; fill: #4a4a57; }
+      .plane-title { font-size: 15px; font-weight: 700; fill: #0a0a0f; }
+      .box-title { font-size: 14px; font-weight: 700; }
+      .sub-h { font-size: 12.5px; font-weight: 700; fill: #0a0a0f; }
+      .body { font-size: 11.4px; font-weight: 400; fill: #334155; }
+      .mono { font-size: 11.2px; font-weight: 600; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .conn { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .rail-k { font-size: 12px; font-weight: 700; fill: #9bb4ff; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .rail-v { font-size: 12.2px; font-weight: 400; fill: #f1f5f9; }
+    </style>
+  </defs>
+
+  <rect width="1360" height="820" fill="#ffffff"/>
+  <rect width="1360" height="820" fill="url(#cf-en-dots)"/>
+  <path d="M36 24H1324" stroke="#0a0a0f" stroke-width="3" stroke-linecap="round"/>
+
+  <text x="36" y="50" class="kicker">CONFER · SYSTEM ARCHITECTURE</text>
+  <text x="36" y="82" class="title">Host-moderated private rooms over one standalone MCP binary</text>
+  <text x="36" y="106" class="subtitle">The host coordinates outside execution seats; Confer routes private turns and leaves transcripts in native CLI stores</text>
+
+  <g id="cf-en-plane-host" data-bp-node="host" data-bp-label="Host Coordinator (Outside Execution Seats)">
+    <rect x="36" y="128" width="1288" height="114" rx="14" fill="#ffffff" stroke="#2a357a" stroke-width="1.6"/>
+    <text x="56" y="154" class="plane-title">1. Host Coordinator (Coding Agent or Application · Never an Execution Seat)</text>
+
+    <rect x="56" y="168" width="388" height="58" rx="10" fill="#eceefa" stroke="#4c5ca8" stroke-width="1.2"/>
+    <text x="72" y="190" class="sub-h">Task Decomposition &amp; Seat Selection</text>
+    <text x="72" y="212" class="body">Supplies verified workspace root, target_size, or explicit seats</text>
+
+    <rect x="466" y="168" width="406" height="58" rx="10" fill="#eceefa" stroke="#4c5ca8" stroke-width="1.2"/>
+    <text x="482" y="190" class="sub-h">Explicit Relay Ownership</text>
+    <text x="482" y="212" class="body">Decides every follow-up and cross-seat handoff; zero peer loops</text>
+
+    <rect x="894" y="168" width="410" height="58" rx="10" fill="#eceefa" stroke="#4c5ca8" stroke-width="1.2"/>
+    <text x="910" y="190" class="sub-h">Verification &amp; Recovery Authority</text>
+    <text x="910" y="212" class="body">Inspects diffs, answers seat questions, clears uncertain leases</text>
+  </g>
+
+  <g id="cf-en-plane-core" data-bp-node="confer-binary" data-bp-label="Confer Single Rust Binary (stdio MCP · Zero Daemon)">
+    <rect x="36" y="286" width="1288" height="278" rx="16" fill="#f5f6fa" stroke="#0a0a0f" stroke-width="2"/>
+    <text x="58" y="314" class="plane-title">2. Confer Single Rust Binary (confer mcp over stdio · Zero Background Daemon · Zero Database)</text>
+
+    <g id="cf-en-node-mcp" data-bp-node="mcp-tools" data-bp-label="8 Bounded MCP Tools &amp; Caller Guardrails">
+      <rect x="56" y="332" width="386" height="212" rx="12" fill="#eceefa" stroke="#2a357a" stroke-width="1.5"/>
+      <text x="74" y="360" class="box-title" fill="#1b2354">8 Bounded MCP Tools</text>
+      <line x1="74" y1="374" x2="424" y2="374" stroke="#4c5ca8" stroke-width="1"/>
+      <text x="74" y="398" class="sub-h">Room &amp; Seat Lifecycle</text>
+      <text x="74" y="418" class="body">create_room · list_rooms · add_seat · retire_seat</text>
+      <text x="74" y="446" class="sub-h">Delivery, Cancellation &amp; Recovery</text>
+      <text x="74" y="466" class="body">send_message · wait_output · cancel_delivery · clear</text>
+      <text x="74" y="494" class="sub-h">Caller Guardrails</text>
+      <text x="74" y="514" class="body">8,800 B water-filling folding + nested input circuit breaker</text>
+      <text x="74" y="534" class="mono" fill="#1b2354">Explicit workspace root required on scoped calls</text>
+    </g>
+
+    <g id="cf-en-node-router" data-bp-node="room-router" data-bp-label="Private Room Router &amp; Per-Seat FIFO Queues">
+      <rect x="486" y="332" width="406" height="212" rx="12" fill="#ecf8f2" stroke="#0a7a4e" stroke-width="1.5"/>
+      <text x="504" y="360" class="box-title" fill="#065f3d">Private Room Router &amp; FIFO Queues</text>
+      <line x1="504" y1="374" x2="874" y2="374" stroke="#2c7a56" stroke-width="1"/>
+      <text x="504" y="398" class="sub-h">Independent Message Copies</text>
+      <text x="504" y="418" class="body">Unicast, multicast, or * broadcast; seats never see peers</text>
+      <text x="504" y="446" class="sub-h">Per-Seat Ordering &amp; Cross-Seat Parallelism</text>
+      <text x="504" y="466" class="body">Idle seats start at once; busy seats preserve FIFO order</text>
+      <text x="504" y="494" class="sub-h">Per-Turn Prompt Assembly</text>
+      <text x="504" y="514" class="body">Fixed conflict-stop guard + private seat instructions + task</text>
+      <text x="504" y="534" class="mono" fill="#065f3d">In-process delivery map · live confer status view</text>
+    </g>
+
+    <g id="cf-en-node-acp" data-bp-node="acp-layer" data-bp-label="Unified ACP v1 Execution Layer">
+      <rect x="936" y="332" width="368" height="212" rx="12" fill="#f5f3ff" stroke="#6b4aa8" stroke-width="1.5"/>
+      <text x="954" y="360" class="box-title" fill="#4c1d95">Unified ACP v1 Execution Layer</text>
+      <line x1="954" y1="374" x2="1286" y2="374" stroke="#7357b3" stroke-width="1"/>
+      <text x="954" y="398" class="sub-h">6 Native ACP stdio Seats</text>
+      <text x="954" y="418" class="body">Cursor · Grok · Copilot · Kimi Code · OpenCode · Rx</text>
+      <text x="954" y="446" class="sub-h">4 In-Process ACP Bridges</text>
+      <text x="954" y="466" class="body">Codex app-server · Claude · Antigravity · Devin ATIF</text>
+      <text x="954" y="494" class="sub-h">Per-Delivery Spawn &amp; Reap</text>
+      <text x="954" y="514" class="body">Creates or resumes exact native ID; no idle process pool</text>
+      <text x="954" y="534" class="mono" fill="#4c1d95">Native cancel -> process-group &amp; descendant stop</text>
+    </g>
+  </g>
+
+  <g id="cf-en-plane-bottom">
+    <g id="cf-en-out-cache" data-bp-node="room-cache" data-bp-label="Disposable Room Cache &amp; Seat Leases">
+      <rect x="36" y="612" width="404" height="122" rx="12" fill="#ffffff" stroke="#2a357a" stroke-width="1.6"/>
+      <text x="54" y="640" class="box-title" fill="#1b2354">3A. Disposable Room Cache &amp; Leases</text>
+      <text x="54" y="664" class="body">· $XDG_STATE_HOME/confer/rooms.json (schema v3)</text>
+      <text x="54" y="686" class="body">· Stores room IDs, seat config, and native session IDs only</text>
+      <text x="54" y="708" class="body">· seat-locks/*.lock serializes processes &amp; marks crash state</text>
+    </g>
+
+    <g id="cf-en-out-native" data-bp-node="native-stores" data-bp-label="Native Agent CLIs &amp; Session Stores">
+      <rect x="478" y="612" width="404" height="122" rx="12" fill="#ecf8f2" stroke="#0a7a4e" stroke-width="1.6"/>
+      <text x="496" y="640" class="box-title" fill="#065f3d">3B. Native Agent CLIs &amp; Stores</text>
+      <text x="496" y="664" class="body">· Each CLI owns conversation history &amp; local credentials</text>
+      <text x="496" y="686" class="body">· Deleting rooms.json never deletes native chat threads</text>
+      <text x="496" y="708" class="body">· resume_command opens any seat interactively in terminal</text>
+    </g>
+
+    <g id="cf-en-out-workspace" data-bp-node="shared-workspace" data-bp-label="Shared Workspace Root (No Sandbox)">
+      <rect x="920" y="612" width="404" height="122" rx="12" fill="#fff7ed" stroke="#9e5c00" stroke-width="1.6"/>
+      <text x="938" y="640" class="box-title" fill="#7c2d12">3C. Shared Workspace Root (No Sandbox)</text>
+      <text x="938" y="664" class="body">· Normalized to Git worktree root; ignores GIT_DIR env</text>
+      <text x="938" y="686" class="body">· Full-permission headless execution; no approval popups</text>
+      <text x="938" y="708" class="body">· Parallel file writers isolate on disk via Git worktrees</text>
+    </g>
+  </g>
+
+  <g id="cf-en-invariants">
+    <rect x="36" y="756" width="1288" height="44" rx="10" fill="#0a0a0f"/>
+    <text x="56" y="783" class="rail-k">CORE INVARIANTS</text>
+    <text x="214" y="783" class="rail-v">Host is never a seat  ·  Seats never see peer replies  ·  Native stores own transcripts  ·  Message privacy is not a filesystem sandbox</text>
+  </g>
+
+  <g id="cf-en-connectors">
+    <path data-bp-edge="host->mcp-tools" data-bp-label="stdio MCP call" d="M249 242 V280" class="conn" stroke="#2a357a" marker-end="url(#cf-en-arr-indigo)"/>
+    <path data-bp-edge="mcp-tools->room-router" data-bp-label="validated request" d="M442 438 H480" class="conn" stroke="#0a7a4e" marker-end="url(#cf-en-arr-green)"/>
+    <path data-bp-edge="room-router->acp-layer" data-bp-label="queued turn" d="M892 438 H930" class="conn" stroke="#6b4aa8" marker-end="url(#cf-en-arr-purple)"/>
+    <path data-bp-edge="confer-binary->room-cache" data-bp-label="atomic metadata" d="M238 564 V606" class="conn" stroke="#2a357a" marker-end="url(#cf-en-arr-indigo)"/>
+    <path data-bp-edge="confer-binary->native-stores" data-bp-label="spawn &amp; resume" d="M680 564 V606" class="conn" stroke="#0a7a4e" marker-end="url(#cf-en-arr-green)"/>
+    <path data-bp-edge="confer-binary->shared-workspace" data-bp-label="child cwd" d="M1122 564 V606" class="conn" stroke="#9e5c00" marker-end="url(#cf-en-arr-amber)"/>
+  </g>
+</svg>
