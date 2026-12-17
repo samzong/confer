@@ -68,15 +68,18 @@ impl Name {
             .any(|v| (19000101..=29991231).contains(v) && !query.version.contains(v))
     }
 
-    pub fn specificity(&self, scope: &str) -> Option<(bool, bool, usize)> {
+    pub fn specificity(&self, scope: &str) -> Option<(bool, bool, bool)> {
         let wanted = Name::new(scope);
-        self.matches(&wanted).then(|| {
-            (
-                wanted.line != self.family(),
-                !wanted.version.is_empty(),
-                wanted.line.split('-').count(),
-            )
-        })
+        let pinned = !wanted.version.is_empty();
+        if pinned && wanted.version != self.version {
+            return None;
+        }
+        let full = wanted.line == self.line;
+        let short = self
+            .line
+            .split_once('-')
+            .is_some_and(|(_, name)| name == wanted.line);
+        (full || short || wanted.line == self.family()).then_some((full || short, pinned, full))
     }
 }
 

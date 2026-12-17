@@ -134,6 +134,26 @@ fn new_models_inherit_user_choices_across_hosts_without_silent_substitution() {
     let result = two.call("resolve_model", pick);
     assert_eq!(result["reason"], "preferred_route_unavailable");
     assert!(result["selected"].is_null());
+
+    command(
+        home,
+        "opencode",
+        "echo pool/nebula-10-aurora-zinc; echo other/nebula-10-aurora-zinc",
+    );
+    one.call(
+        "model_preferences",
+        json!({"action":"set","model":"nebula","prefer":["opencode:other"]}),
+    );
+    let full = json!({"model":"nebula-10-aurora-zinc"});
+    assert_eq!(
+        two.call("resolve_model", full.clone())["route"],
+        "opencode:other"
+    );
+    one.call(
+        "model_preferences",
+        json!({"action":"set","model":"aurora-zinc","prefer":["opencode:pool"]}),
+    );
+    assert_eq!(two.call("resolve_model", full)["route"], "opencode:pool");
 }
 
 #[test]
