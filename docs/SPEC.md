@@ -115,7 +115,7 @@ Creation and seat addition validate the final selected agent's deterministic con
 
 The host may specify all, some, or none of the seats. For unspecified agents and remaining target positions, Confer cycles through locally ready supported agents, placing agent types other than the known host first. Agent types may repeat; the host's agent type remains eligible. Explicit agent choices are honored. A seat that sets `model` or `reasoning_effort` must also set `agent`. Confer does not infer an agent from a model name. Creation and seat addition fail before changing room state.
 
-If an explicitly requested agent is unavailable, creation or seat addition fails with the agent, seat, and readiness reason. The operation does not modify room state. Confer does not choose a replacement or discard the requested model and effort. The caller decides whether to submit a new request with another agent; personal Skills may guide that decision.
+If an explicitly requested agent is unavailable, creation or seat addition fails with the agent, seat, and readiness reason. The operation does not modify room state. Confer does not choose a replacement or discard the requested model and effort. The caller decides whether to submit a new request with another agent.
 
 ## Session lifecycle
 
@@ -135,11 +135,47 @@ Each seat has a private native session, sees only addressed messages, and return
 
 ## MCP tools
 
-The public MCP surface contains eight tools. Calls require the verified `workspace`, except `list_rooms` with `scope: all`. Update callers and the bundled Skill together, restart MCP connections, and refresh schemas after upgrading. `target_size` excludes the host. Creation requires a target size or explicit seats. Unavailable choices fail without replacement. The room cache format and existing room workspaces are unchanged.
+Confer exposes three user-level model tools and eight room tools. Only room calls require the verified `workspace`, except `list_rooms` with `scope: all`. Update callers and the bundled Skill together, restart MCP connections, and refresh schemas after upgrading. `target_size` excludes the host. Creation requires a target size or explicit seats. Unavailable choices fail without replacement. The room cache format and existing room workspaces are unchanged.
 
 Exported tool schemas keep native JSON array and object types for nested parameters. At runtime, `seats`, `seat`, `recipients`, and `delivery_ids` accept either native JSON values or equivalent JSON strings from untyped MCP callers. When those fields receive booleans, `null`, unexpected scalars, or disallowed empty arrays, Confer returns a circuit-breaker parameter error. The error names the tool, the field path, and the received value type, and warns against unchanged retries. It also gives a concrete fallback such as single-target calls, `add_seat` loops, or JSON string encoding.
 
 By default, every MCP tool response stays within 8,800 UTF-8 bytes when serialized as JSON. Before measuring size, Confer strips ANSI escape sequences and normalizes bare carriage-return progress frames in rendered text and errors. In-memory `DeliveryState` values and persisted `rooms.json` records remain raw and lossless, and Confer never writes message or reply files. When a room response exceeds the inline budget, Confer keeps target, uncertain, and active seats first and sets `omitted_seats`. Oversized tool errors also fold from head and tail within the same byte limit.
+
+### `list_models`
+
+Use this tool without a workspace. It lists model names, families, routes and matching preferences. Use `query` for a whole name, a family, a short name or a version. Use `agent` to limit discovery to one agent or route. Identical names and versions share one entry. Native IDs retain each provider path. A floating alias does not prove a specific version.
+
+Confer queries locally ready adapters in parallel. Each adapter supplies its own catalog format and optional quota data. The selection rules use the returned model identities and route IDs. Adding a model to a supported catalog requires no change to a name table.
+
+| Source | Read operation |
+| --- | --- |
+| Antigravity, Cursor, Grok, OpenCode, Rx | Native `models` command |
+| Pi | `pi --list-models` |
+| Devin | `devin models list --format json --process-model in-process` |
+| Codex | Visible slugs in `$CODEX_HOME/models_cache.json` or `~/.codex/models_cache.json` |
+| Claude Code, Copilot | Alias examples in `claude --help` and model IDs in `copilot help config` |
+
+The CLI commands run in the user home directory. Help and local caches can omit models or include models the user cannot access. Each catalog command has a 12-second timeout and an 8 MiB output limit. `unavailable_catalogs` identifies failed, empty or unsupported sources among locally ready agents. Kimi Code has no catalog adapter. Explicit seat configuration still works without a catalog. If a model tool reports `omitted`, use a narrower query or `full_output: true`.
+
+For `list_models` and `resolve_model`, only `include_quota: true` requests quota data. Antigravity uses `agy usage --json` and matches models to groups. Codex uses the account limits from `account/rateLimits/read`. Disabled windows do not count. The lowest reported remaining fraction limits the route. For several exhausted windows, `reset_at` gives the latest reset if all reset times are known. A missing or failed probe gives `unknown`. A positive balance cannot guarantee completion. Confer does not persist balances or send test prompts.
+
+### `resolve_model`
+
+Pass `model` and optional `agent` and `reasoning_effort`. A successful `selected` object goes directly into `create_room.seats` or `add_seat.seat`. Resolution starts no session. A seat retains its original agent, model and native session after preference changes.
+
+Match whole words without regard to case, spaces, hyphens, underscores or dots. Compare numeric version components within one model line. An explicit version must match exactly. A bare name selects the newest version on the chosen route. For a recognized Claude Code alias, Confer formats an explicit version as a full native ID. The CLI verifies access and version availability at dispatch. Request special variants such as Fast, orchestrators, blends and dated snapshots explicitly.
+
+An explicit agent or route overrides preferences for one call. Active temporary rules take precedence over permanent rules. Within each layer, the most specific matching name wins over a family. A version-specific rule applies to that version only. For a bare name, Confer checks version-specific rules against the newest matching version. With no rule, Confer prefers a unique native agent. It returns `selected: null` for ambiguous names or routes, unsupported choices or known exhaustion without an authorized alternative. Check `reason`, `preference`, `alternatives` and `unavailable_catalogs`. No tool retries a delivery.
+
+### `model_preferences`
+
+Use `action: "list"` to inspect active preferences. The optional `model` filter matches a stored key. With `action: "set"`, supply a model or family and an ordered `prefer` array of agent IDs or exact route IDs. The array also accepts a JSON array string. For a future RFC 3339 `until` timestamp, the rule overrides the permanent choice until that instant. An expired override has no effect, even across restarts. No timer is required.
+
+Only save a rule on explicit user instruction. A later entry in the order authorizes selection before dispatch if an earlier route is absent or known to be exhausted. A failed catalog lookup or ambiguous match requires a decision. Unknown quota alone never triggers a switch. Use `action: "clear"` with the stored key to remove both layers, or add `temporary_only: true` to retain defaults. The explicit key `*` clears all scopes.
+
+Hosts share `$XDG_CONFIG_HOME/confer/model-preferences.json` (default `~/.config/confer/model-preferences.json`). A separate file lock serializes changes across processes. Each change reads the current file and replaces it atomically. Invalid data stops the operation. The room cache, credentials and native sessions remain separate.
+
+To test without a model call, start two `confer mcp` connections with the same temporary `XDG_CONFIG_HOME`. Use `list_models` to find a route. Set a family preference on one connection, then resolve a model on the other. Confirm the route and reason. Clear the family and confirm that the default returns.
 
 ### `create_room`
 

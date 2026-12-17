@@ -220,7 +220,7 @@ fn parse_seat_list(value: Value, target_size: Option<usize>) -> Result<Vec<SeatS
     Ok(parsed)
 }
 
-fn parse_string_list(
+pub(super) fn parse_string_list(
     value: Value,
     tool: &str,
     field: &str,

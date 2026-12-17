@@ -81,6 +81,9 @@ impl Connection {
                     .context("Codex response has no result");
             }
             if value.get("id").is_some() {
+                if matches!(method, "initialize" | "account/rateLimits/read") {
+                    bail!("unexpected server request during {method}");
+                }
                 self.respond_to_request(&value).await?;
             } else if method == "turn/start"
                 && matches!(
@@ -274,6 +277,27 @@ impl Connection {
             }
         }
     }
+}
+
+pub(super) async fn rate_limits(executable: &Path, home: &Path) -> Result<Value> {
+    let mut child = super::native_command(executable, home)
+        .arg("app-server")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()?;
+    let mut connection = Connection::attach(&mut child, Default::default());
+    let result = tokio::time::timeout(ARCHIVE_TIMEOUT, async {
+        connection.initialize().await?;
+        connection
+            .request("account/rateLimits/read", Value::Null)
+            .await
+    })
+    .await;
+    drop(connection);
+    super::process::reap(&mut child).await?;
+    result?
 }
 
 pub(super) async fn archive(executable: &Path, workspace: &Path, thread: &str) -> Result<()> {

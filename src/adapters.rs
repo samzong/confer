@@ -3,6 +3,7 @@ mod acp;
 mod acp_tests;
 mod bridge;
 mod cancellation;
+pub(crate) mod catalog;
 mod cli;
 #[cfg(all(test, unix))]
 mod cli_tests;

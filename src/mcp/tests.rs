@@ -24,7 +24,7 @@ fn extract_signature_block(skill: &str) -> &str {
 }
 
 #[test]
-fn capabilities_expose_the_eight_room_tools_and_sync_with_bundled_skill() {
+fn capabilities_expose_the_model_and_room_tools_and_sync_with_bundled_skill() {
     let skill = include_str!("../../skills/confer/SKILL.md");
     let sig_block = extract_signature_block(skill);
     let sig_lines: Vec<&str> = sig_block.lines().collect();
@@ -47,7 +47,10 @@ fn capabilities_expose_the_eight_room_tools_and_sync_with_bundled_skill() {
             "cancel_delivery",
             "clear_uncertain_delivery",
             "create_room",
+            "list_models",
             "list_rooms",
+            "model_preferences",
+            "resolve_model",
             "retire_seat",
             "send_message",
             "wait_output",

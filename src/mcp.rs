@@ -3,6 +3,7 @@ mod api;
 mod delivery;
 mod inline;
 mod input;
+mod models;
 mod rooms;
 
 use anyhow::Result;
@@ -21,6 +22,7 @@ use self::inline::{
     render_create_room, render_list_rooms, render_room_output, render_send_message,
     render_wait_output, structured_err, structured_ok,
 };
+use self::models::{ListModelsArgs, PreferencesArgs, ResolveModelArgs};
 use crate::state::StateStore;
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]
@@ -82,6 +84,62 @@ impl ConferMcp {
             runtime: DeliveryRuntime::new(),
             tool_router: Self::tool_router(),
         }
+    }
+
+    #[tool(
+        description = "Discover models across locally ready agents. Filter by query or agent. Only include_quota=true checks supported subscriptions. Unknown quota does not imply availability. If omitted is positive, narrow the query or use full_output=true.",
+        annotations(
+            title = "List models",
+            read_only_hint = true,
+            idempotent_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn list_models(
+        &self,
+        Parameters(args): Parameters<ListModelsArgs>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        Ok(models::list(args)
+            .await
+            .map(structured_ok)
+            .unwrap_or_else(structured_err))
+    }
+
+    #[tool(
+        description = "Resolve a model for a new seat without starting a session. An explicit agent or route ID overrides personal preferences once. Use selected as the seat configuration. If selected is null, inspect reason and alternatives before asking the user. Quota checks require include_quota=true.",
+        annotations(
+            title = "Resolve model",
+            read_only_hint = true,
+            idempotent_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn resolve_model(
+        &self,
+        Parameters(args): Parameters<ResolveModelArgs>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        Ok(models::resolve(args)
+            .await
+            .map(structured_ok)
+            .unwrap_or_else(structured_err))
+    }
+
+    #[tool(
+        description = "List, set, or clear this user's model preferences across workspaces. Only change settings on explicit user instruction. Use model for a family or model name and prefer for ordered agent IDs or exact route IDs. Set until to a future RFC 3339 time for a temporary override. Clear with temporary_only=true to retain defaults. Use * only for an explicit request to clear every scope.",
+        annotations(
+            title = "Model preferences",
+            read_only_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn model_preferences(
+        &self,
+        Parameters(args): Parameters<PreferencesArgs>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        Ok(models::update(args)
+            .map(structured_ok)
+            .unwrap_or_else(structured_err))
     }
 
     #[tool(
@@ -259,7 +317,7 @@ fn server_config() -> ServerConfig {
     ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
         .with_server_info(Implementation::new("confer", env!("CARGO_PKG_VERSION")))
         .with_instructions(
-            "Confer provides local coding-agent execution through MCP. The caller manages task decomposition, room reuse, relays, and result acceptance. The host is not an execution seat. Create rooms with target_size or explicit seats; automatic selection prefers agent types other than the host, and identical configurations may occupy multiple independent seats. Explicit unavailable agents fail without replacement. Seats receive only addressed messages and use per-seat FIFO queues.",
+            "Confer provides local coding-agent execution through MCP. The caller manages task decomposition, room reuse, relays, and result acceptance. The host is not an execution seat. Use list_models for discovery and resolve_model before creating a named model seat. Only model_preferences changes personal routing defaults. Create rooms with target_size or explicit seats; automatic selection prefers agent types other than the host, and identical configurations may occupy multiple independent seats. Explicit unavailable agents fail without replacement. Seats receive only addressed messages and use per-seat FIFO queues.",
         )
 }
 
