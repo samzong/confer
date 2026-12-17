@@ -516,3 +516,64 @@ fn shell_quote_survives_shell_parsing() {
     assert_eq!(printed.stdout, workspace.as_bytes());
     assert!(super::resume_command(AgentKind::Cursor, workspace, "session-1").is_none());
 }
+
+#[cfg(unix)]
+fn pi_invocation(workspace: &std::path::Path, script: &str) -> Invocation {
+    use std::os::unix::fs::PermissionsExt;
+
+    let executable = workspace.join("pi");
+    std::fs::write(&executable, format!("#!/bin/sh\n{script}")).unwrap();
+    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
+    Invocation {
+        executable,
+        workspace: workspace.to_owned(),
+        ..invocation(AgentKind::Pi)
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn pi_rejects_a_replaced_session_before_sending_private_work() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut request = pi_invocation(
+        directory.path(),
+        r#"
+read -r line
+printf '%s\n' '{"type":"response","command":"get_state","success":true,"data":{"sessionId":"11111111-1111-4111-8111-111111111111","messageCount":2}}'
+if read -r line; then touch continued; fi
+"#,
+    );
+    request.first_message = false;
+    request.native_session_id = Some(uuid::Uuid::new_v4().to_string());
+    let output = super::run(request).await;
+    assert!(output.error.is_some());
+    assert!(output.observed_session_id.is_none());
+    assert!(!directory.path().join("continued").exists());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn pi_returns_only_the_settled_assistant_text() {
+    let directory = tempfile::tempdir().unwrap();
+    let request = pi_invocation(
+        directory.path(),
+        r#"
+read -r line
+printf '{"type":"response","command":"get_state","success":true,"data":{"sessionId":"11111111-1111-4111-8111-111111111111","sessionFile":"%s/session.jsonl","model":{"provider":"local","id":"model"}}}\n' "$PWD"
+read -r line
+touch session.jsonl
+printf '%s\n' '{"type":"response","command":"prompt","success":true,"data":{"disposition":"started"}}'
+printf '%s\n' '{"type":"message_end","message":{"role":"assistant","stopReason":"error","errorMessage":"retry"}}'
+printf '%s\n' '{"type":"agent_end","willRetry":true}'
+printf '%s\n' '{"type":"message_end","message":{"role":"assistant","provider":"local","model":"model","stopReason":"stop","content":[{"type":"thinking","text":"private"},{"type":"text","text":"answer"}]}}'
+printf '%s\n' '{"type":"agent_settled","aborted":false}'
+read -r line || printf '%s\n' '{"type":"extension_ui_request","method":"setStatus"}'
+"#,
+    );
+    let output = super::run(request).await;
+    assert_eq!(output.answer.as_deref(), Some("answer"), "{output:?}");
+    assert_eq!(
+        output.observed_session_id.as_deref(),
+        Some("11111111-1111-4111-8111-111111111111")
+    );
+}

@@ -27,13 +27,14 @@ pub(crate) fn validate_seat_config(
             AgentKind::Kimi => {
                 (!["on", "low", "high", "max"].contains(&effort)).then_some("Kimi thinking")
             }
-            AgentKind::Rx
+            AgentKind::Rx | AgentKind::Pi
                 if !["off", "minimal", "low", "medium", "high", "xhigh", "max"]
                     .contains(&effort) =>
             {
-                Some("Rx thinking")
+                let name = if agent == AgentKind::Pi { "Pi" } else { "Rx" };
+                bail!("unsupported {name} thinking '{effort}'")
             }
-            AgentKind::Opencode | AgentKind::Rx => None,
+            AgentKind::Opencode | AgentKind::Rx | AgentKind::Pi => None,
             AgentKind::Devin => Some("Devin reasoning_effort"),
             _ if !general.contains(&effort) => Some("reasoning_effort"),
             AgentKind::Agy if !["low", "medium", "high"].contains(&effort) => {
@@ -45,6 +46,11 @@ pub(crate) fn validate_seat_config(
         if let Some(label) = label {
             bail!("unsupported {label} '{effort}'");
         }
+    }
+    if agent == AgentKind::Pi
+        && let Some(model) = model
+    {
+        super::pi::model_parts(model)?;
     }
     if agent == AgentKind::Cursor {
         cursor_config(model, effort)?;

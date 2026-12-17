@@ -97,7 +97,11 @@ fn add_args(host: InstallHost, bin: &str) -> Option<Vec<&str>> {
         }
         AgentKind::Codex | AgentKind::Copilot => vec!["mcp", "add", SERVER_NAME, "--"],
         AgentKind::Agy => vec!["mcp", "add", SERVER_NAME],
-        AgentKind::Cursor | AgentKind::Kimi | AgentKind::Opencode | AgentKind::Rx => return None,
+        AgentKind::Cursor
+        | AgentKind::Kimi
+        | AgentKind::Opencode
+        | AgentKind::Rx
+        | AgentKind::Pi => return None,
     };
     args.extend([bin, SERVER_ARG]);
     Some(args)
@@ -115,7 +119,11 @@ fn remove_args(host: InstallHost) -> Option<Vec<&'static str>> {
         AgentKind::Codex | AgentKind::Agy | AgentKind::Copilot => {
             vec!["mcp", "remove", SERVER_NAME]
         }
-        AgentKind::Cursor | AgentKind::Kimi | AgentKind::Opencode | AgentKind::Rx => return None,
+        AgentKind::Cursor
+        | AgentKind::Kimi
+        | AgentKind::Opencode
+        | AgentKind::Rx
+        | AgentKind::Pi => return None,
     })
 }
 

@@ -190,6 +190,7 @@ pub(super) fn build_command(invocation: &Invocation, prompt: &str) -> Result<Com
         | AgentKind::Kimi
         | AgentKind::Devin
         | AgentKind::Opencode
+        | AgentKind::Pi
         | AgentKind::Rx => {
             bail!("agent uses a dedicated adapter")
         }
