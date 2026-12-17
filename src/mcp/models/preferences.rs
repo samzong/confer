@@ -120,12 +120,19 @@ pub(super) fn load(path: &Path, now: DateTime<Utc>) -> Result<Vec<Preference>> {
     Ok(rules)
 }
 
-pub(super) fn matching<'a>(rules: &'a [Preference], key: &Name) -> Option<&'a Preference> {
+pub(super) fn matching<'a>(
+    rules: &'a [Preference],
+    key: &Name,
+    variant: Option<&Name>,
+) -> Option<&'a Preference> {
     rules
         .iter()
         .filter_map(|rule| {
-            key.specificity(&rule.model)
-                .map(|rank| ((rule.until.is_some(), rank), rule))
+            let specific = variant
+                .and_then(|name| name.specificity(&rule.model))
+                .filter(|rank| rank.0);
+            let rank = specific.or_else(|| key.specificity(&rule.model))?;
+            Some(((rule.until.is_some(), specific.is_some(), rank), rule))
         })
         .max_by_key(|(priority, _)| *priority)
         .map(|(_, rule)| rule)

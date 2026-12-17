@@ -1,6 +1,27 @@
 # Changelog
 
 
+## [0.4.0-rc.1](https://github.com/samzong/confer/compare/v0.3.0...v0.4.0-rc.1) (2026-12-17)
+
+
+### Features
+
+* Run Pi as a seat or install Confer in Pi as a host ([#57](https://github.com/samzong/confer/pull/57)).
+* Find models across agents with `list_models` and select a route with `resolve_model`. Use `model_preferences` for shared defaults or temporary overrides. Quota checks are optional ([#58](https://github.com/samzong/confer/pull/58)).
+
+### Fixes
+
+* Keep the preferred route when catalogs use different names for reasoning levels, model versions or aliases.
+* Choose the base model by default when the same route also offers reasoning variants. Honor an explicit reasoning level.
+* Show preview, Fast and dated variants in catalog searches. Select these variants only on explicit request.
+* Discover model families from native catalogs in the Confer Skill ([#56](https://github.com/samzong/confer/pull/56)).
+* Update serde_json to 1.0.157 ([#53](https://github.com/samzong/confer/pull/53)).
+
+### Upgrade
+
+Refresh the Confer Skill and reconnect your MCP host to load the three new tools. Existing rooms and sessions keep their original routes. See the [bilingual overview](https://github.com/samzong/confer/tree/v0.4.0-rc.1/docs/confer-overview) for the updated architecture.
+
+
 ## [0.3.0](https://github.com/samzong/confer/compare/v0.2.4...v0.3.0) (2026-11-25)
 
 

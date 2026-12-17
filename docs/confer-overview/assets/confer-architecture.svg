@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" data-blueprint-diagram="true" viewBox="0 0 1360 820" role="img" aria-labelledby="cf-arch-en-title cf-arch-en-desc" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" text-rendering="geometricPrecision">
   <title id="cf-arch-en-title">Confer System Architecture</title>
-  <desc id="cf-arch-en-desc">Three-plane local multi-agent architecture showing the host coordinator outside execution seats, the Confer single Rust binary over stdio MCP with eight tools, private per-seat FIFO queues, and unified ACP v1 execution, and three separated bottom planes for disposable room metadata, native agent CLIs and session stores, and the shared workspace root.</desc>
+  <desc id="cf-arch-en-desc">Three-plane local multi-agent architecture showing the host coordinator outside execution seats, the Confer single Rust binary over stdio MCP with three model tools and eight room tools, private per-seat FIFO queues, and unified ACP v1 execution, and three separated bottom planes for disposable room metadata, native agent CLIs and session stores, and the shared workspace root.</desc>
   <defs>
     <pattern id="cf-en-dots" width="24" height="24" patternUnits="userSpaceOnUse">
       <circle cx="2" cy="2" r="1" fill="#94a3b8" opacity="0.22"/>
@@ -62,17 +62,18 @@
     <rect x="36" y="286" width="1288" height="278" rx="16" fill="#f5f6fa" stroke="#0a0a0f" stroke-width="2"/>
     <text x="58" y="314" class="plane-title">2. Confer Single Rust Binary (confer mcp over stdio · Zero Background Daemon · Zero Database)</text>
 
-    <g id="cf-en-node-mcp" data-bp-node="mcp-tools" data-bp-label="8 Bounded MCP Tools &amp; Caller Guardrails">
+    <g id="cf-en-node-mcp" data-bp-node="mcp-tools" data-bp-label="11 MCP Tools">
       <rect x="56" y="332" width="386" height="212" rx="12" fill="#eceefa" stroke="#2a357a" stroke-width="1.5"/>
-      <text x="74" y="360" class="box-title" fill="#1b2354">8 Bounded MCP Tools</text>
+      <text x="74" y="360" class="box-title" fill="#1b2354">11 MCP Tools</text>
       <line x1="74" y1="374" x2="424" y2="374" stroke="#4c5ca8" stroke-width="1"/>
       <text x="74" y="398" class="sub-h">Room &amp; Seat Lifecycle</text>
       <text x="74" y="418" class="body">create_room · list_rooms · add_seat · retire_seat</text>
-      <text x="74" y="446" class="sub-h">Delivery, Cancellation &amp; Recovery</text>
-      <text x="74" y="466" class="body">send_message · wait_output · cancel_delivery · clear</text>
-      <text x="74" y="494" class="sub-h">Caller Guardrails</text>
-      <text x="74" y="514" class="body">8,800 B water-filling folding + nested input circuit breaker</text>
-      <text x="74" y="534" class="mono" fill="#1b2354">Explicit workspace root required on scoped calls</text>
+      <text x="74" y="442" class="sub-h">Delivery, Cancellation &amp; Recovery</text>
+      <text x="74" y="459" class="body">send_message · wait_output</text>
+      <text x="74" y="476" class="body">cancel_delivery · clear_uncertain_delivery</text>
+      <text x="74" y="498" class="sub-h">Models &amp; Personal Preferences · No Workspace</text>
+      <text x="74" y="516" class="body">list_models · resolve_model · model_preferences</text>
+      <text x="74" y="534" class="mono" fill="#1b2354">Optional quota data for Codex and Antigravity</text>
     </g>
 
     <g id="cf-en-node-router" data-bp-node="room-router" data-bp-label="Private Room Router &amp; Per-Seat FIFO Queues">
@@ -94,8 +95,8 @@
       <line x1="954" y1="374" x2="1286" y2="374" stroke="#7357b3" stroke-width="1"/>
       <text x="954" y="398" class="sub-h">6 Native ACP stdio Seats</text>
       <text x="954" y="418" class="body">Cursor · Grok · Copilot · Kimi Code · OpenCode · Rx</text>
-      <text x="954" y="446" class="sub-h">4 In-Process ACP Bridges</text>
-      <text x="954" y="466" class="body">Codex app-server · Claude · Antigravity · Devin ATIF</text>
+      <text x="954" y="446" class="sub-h">5 In-Process ACP Bridges</text>
+      <text x="954" y="466" class="body">Codex · Claude · Antigravity · Devin · Pi</text>
       <text x="954" y="494" class="sub-h">Per-Delivery Spawn &amp; Reap</text>
       <text x="954" y="514" class="body">Creates or resumes exact native ID; no idle process pool</text>
       <text x="954" y="534" class="mono" fill="#4c1d95">Native cancel -> process-group &amp; descendant stop</text>

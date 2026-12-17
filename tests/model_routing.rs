@@ -190,3 +190,99 @@ esac"#,
     );
     assert!(result["selected"].is_null());
 }
+
+#[test]
+fn discovery_includes_variants_that_need_an_explicit_request() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    command(
+        home,
+        "opencode",
+        "echo pool/aurora-5.4; echo pool/aurora-5.4-fast; echo pool/aurora-5-2025-08-07",
+    );
+    let mut host = Host::new(home);
+    for (query, count) in [("aurora", 3), ("5.4", 2)] {
+        let data = host.call("list_models", json!({"query":query}));
+        assert_eq!(data["models"].as_array().unwrap().len(), count);
+    }
+    for (name, id) in [
+        ("aurora", "pool/aurora-5.4"),
+        ("aurora-5-2025-08-07", "pool/aurora-5-2025-08-07"),
+    ] {
+        let data = host.call("resolve_model", json!({"model":name,"agent":"opencode"}));
+        assert_eq!(data["selected"]["model"], id);
+    }
+}
+
+#[test]
+fn explicit_effort_keeps_route_priority_across_catalog_formats() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    fs::create_dir_all(home.join(".gemini/antigravity-cli")).unwrap();
+    fs::write(home.join(".gemini/antigravity-cli/settings.json"), "{}").unwrap();
+    command(home, "agy", r#"printf 'aurora-3-zinc-high\tZinc (High)\n'"#);
+    command(home, "opencode", "echo pool/aurora-zinc-3-high");
+    let mut host = Host::new(home);
+    for order in [["agy", "opencode"], ["opencode", "agy"]] {
+        host.call(
+            "model_preferences",
+            json!({"action":"set","model":"aurora","prefer":order}),
+        );
+        for model in ["aurora-3-zinc-high", "zinc-3-high", "aurora-zinc-3-high"] {
+            let data = host.call("resolve_model", json!({"model":model}));
+            assert_eq!(data["selected"]["agent"], order[0]);
+            assert_eq!(data["alternatives"].as_array().unwrap().len(), 2);
+        }
+    }
+}
+
+#[test]
+fn effort_disambiguates_ids_within_one_route() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    fs::create_dir(home.join(".cursor")).unwrap();
+    fs::write(home.join(".cursor/cli-config.json"), "{}").unwrap();
+    command(
+        home,
+        "cursor-agent",
+        "echo 'aurora-3 - base'; echo 'aurora-3-high - high'",
+    );
+    let mut host = Host::new(home);
+    let mut args = json!({"model":"aurora-3","agent":"cursor"});
+    assert_eq!(
+        host.call("resolve_model", args.clone())["selected"]["model"],
+        "aurora-3"
+    );
+    args["reasoning_effort"] = json!("high");
+    assert_eq!(
+        host.call("resolve_model", args.clone())["selected"],
+        json!({"agent":"cursor","model":"aurora-3-high"})
+    );
+    args["model"] = json!("aurora-3-high");
+    args["reasoning_effort"] = json!("low");
+    assert!(host.call("resolve_model", args)["selected"].is_null());
+}
+
+#[test]
+fn native_alias_survives_short_ids_and_version_preferences() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    fs::write(home.join(".claude.json"), "{}").unwrap();
+    command(home, "claude", "echo \"--model <model> ('zinc')\"");
+    command(home, "opencode", "echo pool/zinc-4.6");
+    let mut host = Host::new(home);
+    let query = json!({"model":"zinc"});
+    assert_eq!(
+        host.call("resolve_model", query.clone())["selected"]["model"],
+        "zinc"
+    );
+    command(home, "opencode", "echo pool/claude-zinc-4.6");
+    host.call(
+        "model_preferences",
+        json!({"action":"set","model":"zinc 4.6","prefer":["claude","opencode"]}),
+    );
+    assert_eq!(
+        host.call("resolve_model", query)["selected"],
+        json!({"agent":"claude","model":"claude-zinc-4-6"})
+    );
+}

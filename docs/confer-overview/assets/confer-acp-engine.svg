@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" data-blueprint-diagram="true" viewBox="0 0 1360 660" role="img" aria-labelledby="cf-acp-en-title cf-acp-en-desc" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif" text-rendering="geometricPrecision">
   <title id="cf-acp-en-title">Confer ACP v1 Dual-Path Execution Engine</title>
-  <desc id="cf-acp-en-desc">Execution flow showing how one per-seat FIFO worker drives both six native ACP stdio agents and four in-process ACP bridges inside one Rust binary, capturing native session IDs on observation and reaping processes without an idle pool.</desc>
+  <desc id="cf-acp-en-desc">Execution flow showing how one per-seat FIFO worker drives both six native ACP stdio agents and five in-process ACP bridges inside one Rust binary, capturing native session IDs on observation and reaping processes without an idle pool.</desc>
   <defs>
     <pattern id="cf-acp-en-dots" width="24" height="24" patternUnits="userSpaceOnUse">
       <circle cx="2" cy="2" r="1" fill="#94a3b8" opacity="0.22"/>
@@ -95,18 +95,22 @@
     <text x="772" y="312" class="mono" fill="#065f3d">rxa acp · no-update</text>
   </g>
 
-  <g id="cf-acp-en-bridge" data-bp-node="inprocess-bridges" data-bp-label="Path B: 4 In-Process ACP v1 Bridges">
+  <g id="cf-acp-en-bridge" data-bp-node="inprocess-bridges" data-bp-label="Path B: 5 In-Process ACP v1 Bridges">
     <rect x="356" y="362" width="600" height="208" rx="14" fill="#f5f3ff" stroke="#6b4aa8" stroke-width="1.8"/>
-    <text x="376" y="392" class="box-title" fill="#4c1d95">Path B · 4 In-Process ACP v1 Bridges (Duplex Channel)</text>
+    <text x="376" y="392" class="box-title" fill="#4c1d95">Path B · 5 In-Process ACP v1 Bridges (Duplex Channel)</text>
     <text x="376" y="414" class="body">Adapts non-ACP CLIs inside the Confer binary so every seat shares one cancellation and answer contract</text>
 
-    <rect x="376" y="430" width="272" height="58" rx="8" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
-    <text x="390" y="452" class="sub-h">Codex (app-server JSON-RPC)</text>
-    <text x="390" y="472" class="mono" fill="#4c1d95">thread/start · resume · archive</text>
+    <rect x="376" y="430" width="176" height="58" rx="8" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
+    <text x="390" y="452" class="sub-h">Codex (app-server)</text>
+    <text x="390" y="472" class="mono" fill="#4c1d95">thread/start · resume</text>
 
-    <rect x="664" y="430" width="272" height="58" rx="8" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
-    <text x="678" y="452" class="sub-h">Claude Code (Headless CLI)</text>
-    <text x="678" y="472" class="mono" fill="#4c1d95">claude -p stream-json · --resume</text>
+    <rect x="568" y="430" width="176" height="58" rx="8" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
+    <text x="582" y="452" class="sub-h">Claude Code</text>
+    <text x="582" y="472" class="mono" fill="#4c1d95">claude -p · --resume</text>
+
+    <rect x="760" y="430" width="176" height="58" rx="8" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
+    <text x="774" y="452" class="sub-h">Pi (RPC)</text>
+    <text x="774" y="472" class="mono" fill="#4c1d95">pi --mode rpc</text>
 
     <rect x="376" y="500" width="272" height="58" rx="8" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
     <text x="390" y="522" class="sub-h">Antigravity CLI (alias: gemini)</text>
