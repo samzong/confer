@@ -15,10 +15,11 @@ pub(crate) enum AgentKind {
     Devin,
     Opencode,
     Rx,
+    Pi,
 }
 
 impl AgentKind {
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 11] = [
         Self::Claude,
         Self::Codex,
         Self::Cursor,
@@ -29,6 +30,7 @@ impl AgentKind {
         Self::Devin,
         Self::Opencode,
         Self::Rx,
+        Self::Pi,
     ];
 
     pub(crate) fn id(self) -> &'static str {
@@ -43,6 +45,7 @@ impl AgentKind {
             Self::Devin => "devin",
             Self::Opencode => "opencode",
             Self::Rx => "rx",
+            Self::Pi => "pi",
         }
     }
 
@@ -57,6 +60,7 @@ impl AgentKind {
             "kimi" | "kimi-code" | "kimi-code-cli" | "kimi-cli" => Some(Self::Kimi),
             "devin" | "devin-cli" => Some(Self::Devin),
             "opencode" | "opencode-cli" => Some(Self::Opencode),
+            "pi" => Some(Self::Pi),
             "rx" | "rxa" | "rx-agent" => Some(Self::Rx),
             _ => None,
         }
@@ -74,6 +78,7 @@ impl AgentKind {
             Self::Devin => &["devin"],
             Self::Opencode => &["opencode"],
             Self::Rx => &["rxa"],
+            Self::Pi => &["pi"],
         }
     }
 
@@ -89,6 +94,7 @@ impl AgentKind {
             Self::Devin => "devin",
             Self::Opencode => "opencode",
             Self::Rx => "rx-agent",
+            Self::Pi => "pi",
         }
     }
 }

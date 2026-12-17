@@ -273,6 +273,7 @@ fn detect_host_agent(explicit: Option<&str>) -> Option<String> {
         );
     }
     [
+        ("PI_CODING_AGENT", "pi"),
         ("OPENCODE", "opencode"),
         ("CLAUDE_CODE_SESSION_ID", "claude"),
         ("CODEX_THREAD_ID", "codex"),

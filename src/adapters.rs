@@ -10,6 +10,7 @@ mod codex;
 mod config;
 mod devin;
 mod native;
+mod pi;
 mod process;
 mod readiness;
 mod rx;
@@ -20,6 +21,7 @@ use crate::types::AgentKind;
 pub(crate) use cancellation::Cancellation;
 use config::validate_invocation;
 pub(crate) use config::validate_seat_config;
+pub(crate) use pi::agent_dir as pi_agent_dir;
 #[cfg(all(test, unix))]
 use process::StderrCapture;
 use process::{error_text, reap, redact_secrets, truncate};
@@ -119,7 +121,8 @@ pub(crate) fn reserve_session(agent: AgentKind) -> Option<String> {
         | AgentKind::Kimi
         | AgentKind::Devin
         | AgentKind::Opencode
-        | AgentKind::Rx => None,
+        | AgentKind::Rx
+        | AgentKind::Pi => None,
     }
 }
 
@@ -139,6 +142,15 @@ pub(crate) fn resume_command(
         AgentKind::Opencode => format!("opencode --session {session}"),
         AgentKind::Rx => format!("rxa --resume {session}"),
         AgentKind::Devin => format!("devin --resume {session}"),
+        AgentKind::Pi => {
+            let mut command = format!("pi --session {session}");
+            if std::env::var_os("PI_CODING_AGENT_DIR").is_some_and(|dir| !dir.is_empty()) {
+                let dir = pi_agent_dir().ok()?;
+                command.push_str(" --agent-dir ");
+                command.push_str(&shell_quote(dir.to_str()?));
+            }
+            command
+        }
         AgentKind::Cursor => return None,
     };
     Some(format!("cd {} && {resume}", shell_quote(workspace)))

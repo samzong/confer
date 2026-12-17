@@ -9,6 +9,7 @@ fn hosts() -> Vec<(&'static str, &'static str, bool)> {
         ("droid", ".factory/mcp.json", true),
         ("qoder", ".qoder/settings.json", true),
         ("kiro", ".kiro/settings/mcp.json", false),
+        ("pi", ".pi/agent/mcp.json", true),
     ]
 }
 
@@ -159,6 +160,7 @@ fn host_configuration_directory_overrides_are_respected() {
             "custom/settings.json",
         ),
         ("rx", "RX_HOME", "custom", "custom/mcp.json"),
+        ("pi", "PI_CODING_AGENT_DIR", "~/custom", "custom/mcp.json"),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let output = Command::new(env!("CARGO_BIN_EXE_confer"))
@@ -271,6 +273,7 @@ fn skill_directory_overrides_follow_host_configuration_roots() {
         ("qwen", "QWEN_HOME", "custom", "custom"),
         ("qwen", "QWEN_HOME", "~/custom", "custom"),
         ("qoder", "QODER_CONFIG_DIR", "custom", "custom"),
+        ("pi", "PI_CODING_AGENT_DIR", "~/custom", "custom"),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join(root).join("skills/confer/SKILL.md");

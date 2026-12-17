@@ -75,6 +75,7 @@ fn has_local_auth_marker(agent: AgentKind) -> bool {
         AgentKind::Cursor => std::env::var_os("CURSOR_API_KEY").is_some(),
         AgentKind::Grok => std::env::var_os("XAI_API_KEY").is_some(),
         AgentKind::Agy | AgentKind::Kimi | AgentKind::Devin | AgentKind::Rx => false,
+        AgentKind::Pi => return super::pi::locally_configured(),
         AgentKind::Opencode => true,
         AgentKind::Copilot => [
             "COPILOT_GITHUB_TOKEN",
@@ -111,7 +112,7 @@ fn has_local_auth_marker(agent: AgentKind) -> bool {
                 .is_ok_and(|home| kimi_home_has_auth(&home));
         }
         AgentKind::Devin => return devin_has_credentials(&home),
-        AgentKind::Opencode => return true,
+        AgentKind::Opencode | AgentKind::Pi => return true,
         AgentKind::Rx => return super::rx::rx_has_credentials(&home),
     };
     markers.iter().any(|marker| home.join(marker).is_file())

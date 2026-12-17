@@ -95,15 +95,17 @@ impl InstallHost {
         Ok(None)
     }
 
-    const SKILL_DIRECTORY_OVERRIDES: [(Self, &'static str); 3] = [
+    const SKILL_DIRECTORY_OVERRIDES: [(Self, &'static str); 4] = [
         (Self::GeminiCli, "GEMINI_CLI_HOME"),
         (Self::Qwen, "QWEN_HOME"),
+        (Self::Agent(AgentKind::Pi), "PI_CODING_AGENT_DIR"),
         (Self::Qoder, "QODER_CONFIG_DIR"),
     ];
 
     pub(crate) fn config_path(self) -> Result<PathBuf> {
         let home = || dirs::home_dir().context("cannot determine home directory");
         match self {
+            Self::Agent(AgentKind::Pi) => Ok(crate::adapters::pi_agent_dir()?.join("mcp.json")),
             Self::Agent(AgentKind::Cursor) => Ok(home()?.join(".cursor/mcp.json")),
             Self::Agent(AgentKind::Kimi) => Ok(crate::adapters::resolve_kimi_home(
                 std::env::var_os("KIMI_CODE_HOME"),
