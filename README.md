@@ -8,6 +8,10 @@ The host manages tasks and relays; it is not an execution seat. Supply `target_s
 
 Every supported agent uses a private per-seat FIFO queue. Idle seats start promptly, busy seats preserve message order, and different seats may run concurrently.
 
+## Choose a model
+
+Ask your host to “list models”, “use Pi for Neon this time”, or “prefer Pi for Gemini”. The [Confer Skill](skills/confer/SKILL.md) uses the [model tools](docs/SPEC.md#list_models) to discover routes and explain the choice. Preferences apply across projects and hosts on this machine. Quota checks are optional. Existing seats keep their sessions.
+
 ## Install
 
 ```bash
