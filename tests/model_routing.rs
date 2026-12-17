@@ -123,6 +123,14 @@ fn new_models_inherit_user_choices_across_hosts_without_silent_substitution() {
         "opencode",
         "echo pool/aurora-10-zinc; echo other/aurora-9-zinc",
     );
+    one.call(
+        "model_preferences",
+        json!({"action":"set","model":"aurora 10","prefer":["opencode:pool"]}),
+    );
+    assert_eq!(
+        two.call("resolve_model", json!({"model":"zinc","agent":"opencode"}))["reason"],
+        "ambiguous_route"
+    );
     let result = two.call("resolve_model", pick);
     assert_eq!(result["reason"], "preferred_route_unavailable");
     assert!(result["selected"].is_null());
@@ -141,7 +149,7 @@ fn quota_is_opt_in_and_only_enabled_windows_can_block_selection() {
 case "$1" in
 models) printf 'aurora-3-zinc-high\tAurora 3 Zinc (High)\n';;
 usage) : > probed
-echo '{"command":{"data":{"groups":[{"description":"Aurora 3 Zinc","buckets":[{"remaining_fraction":0,"reset_time":"2099-01-01T00:00:00Z"},{"remaining_fraction":0.98,"disabled":true}]}]}}}';;
+echo '{"command":{"data":{"groups":[{"description":"Aurora 3 Zinc","buckets":[{"remaining_fraction":0,"reset_time":"2099-01-01T00:00:00Z"},{"remaining_fraction":0,"reset_time":"2099-02-01T00:00:00Z","disabled":true}]}]}}}';;
 *) exit 1;;
 esac"#,
     );

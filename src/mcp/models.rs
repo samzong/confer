@@ -151,6 +151,12 @@ fn select<'a>(
         if candidates.is_empty() {
             continue;
         }
+        if candidates
+            .iter()
+            .any(|row| row.route != candidates[0].route)
+        {
+            return (None, "ambiguous_route");
+        }
         let versions = newest(&candidates);
         if versions.len() != 1 {
             return (None, "ambiguous_route");
@@ -285,11 +291,18 @@ fn resolve_from(
         if preference.is_some_and(|rule| !Name::new(&rule.model).version.is_empty()) {
             rows.retain(|row| Name::new(&row.label).version == key.version);
         }
-        let (choice, reason) = choose(&rows, args.agent.as_ref(), preference, &data.unavailable);
+        let (choice, mut reason) =
+            choose(&rows, args.agent.as_ref(), preference, &data.unavailable);
         if let Some(row) = choice {
-            selected = seat(row, query, effort)?;
-            route = Some(row.route.as_str());
             alternatives.sort_by_key(|r| !std::ptr::eq(*r, row));
+            match seat(row, query, effort) {
+                Ok(spec) => {
+                    selected = spec;
+                    route = Some(row.route.as_str());
+                }
+                Err(_) if effort.is_some() => reason = "unsupported_effort",
+                Err(_) => reason = "unsupported_model",
+            }
         }
         reason
     };

@@ -68,27 +68,15 @@ impl Name {
             .any(|v| (19000101..=29991231).contains(v) && !query.version.contains(v))
     }
 
-    pub fn specificity(&self, scope: &str) -> Option<u8> {
+    pub fn specificity(&self, scope: &str) -> Option<(bool, bool, usize)> {
         let wanted = Name::new(scope);
-        if !wanted.version.is_empty()
-            && self.version == wanted.version
-            && self.contains(&wanted.line)
-        {
-            Some(4)
-        } else if scope == self.line {
-            Some(3)
-        } else if self
-            .line
-            .strip_prefix(self.family())
-            .and_then(|s| s.strip_prefix('-'))
-            == Some(scope)
-        {
-            Some(2)
-        } else if scope == self.family() {
-            Some(1)
-        } else {
-            None
-        }
+        self.matches(&wanted).then(|| {
+            (
+                wanted.line != self.family(),
+                !wanted.version.is_empty(),
+                wanted.line.split('-').count(),
+            )
+        })
     }
 }
 
@@ -119,7 +107,10 @@ pub(super) fn filter(rows: &mut Vec<Route>, query: &str, resolve: bool) {
             || r.efforts
                 .iter()
                 .any(|e| format!("{}-{e}", r.model) == query);
-        exact || name.id.is_empty() || (key.matches(&name) && !key.variant_of(&name))
+        let version_only = !resolve && name.line.is_empty() && key.version == name.version;
+        exact
+            || name.id.is_empty()
+            || ((version_only || key.matches(&name)) && !key.variant_of(&name))
     });
     if resolve && !exact_path && rows.iter().any(|r| Name::new(&r.label).line == name.line) {
         rows.retain(|r| Name::new(&r.label).line == name.line)
