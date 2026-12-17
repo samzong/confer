@@ -32,7 +32,7 @@
 
   <text x="36" y="50" class="kicker">CONFER · STATE SEPARATION</text>
   <text x="36" y="82" class="title">Disposable routing metadata, ephemeral process memory, native transcripts</text>
-  <text x="36" y="106" class="subtitle">Confer refuses to build a second chat database; each tier carries only the durability its role actually requires</text>
+  <text x="36" y="106" class="subtitle">Hosts share personal preferences in $XDG_CONFIG_HOME/confer/model-preferences.json. The preferences survive a room cache reset.</text>
 
   <g id="cf-st-en-col1" data-bp-node="durable-cache" data-bp-label="Tier 1: Disposable Room Cache (rooms.json v3)">
     <rect x="36" y="138" width="400" height="394" rx="14" fill="#eceefa" stroke="#2a357a" stroke-width="1.8"/>
@@ -88,7 +88,7 @@
     <rect x="946" y="222" width="356" height="122" rx="10" fill="#ffffff" stroke="#2c7a56" stroke-width="1.2"/>
     <text x="962" y="246" class="sub-h">Authoritative Conversation History</text>
     <text x="962" y="268" class="body">· Claude, Codex, Cursor, Grok, Antigravity stores</text>
-    <text x="962" y="288" class="body">· Copilot, Kimi, Devin, OpenCode, $RX_HOME</text>
+    <text x="962" y="288" class="body">· Copilot, Kimi, Devin, OpenCode, Rx, Pi</text>
     <text x="962" y="308" class="body">· Preserves full tool traces, reasoning, and turns</text>
     <text x="962" y="328" class="body">· Confer stores only the stable session ID pointer</text>
 

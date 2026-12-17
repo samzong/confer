@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" data-blueprint-diagram="true" viewBox="0 0 1360 660" role="img" aria-labelledby="cf-acp-zh-title cf-acp-zh-desc" font-family="'MiSans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', Inter, system-ui, sans-serif" text-rendering="geometricPrecision">
   <title id="cf-acp-zh-title">Confer ACP v1 双路径执行引擎</title>
-  <desc id="cf-acp-zh-desc">展示单个逐席位 FIFO 执行器如何在单 Rust 二进制内驱动 6 个原生 ACP stdio Agent 与 4 个进程内 ACP 桥接，即时记录原生会话 ID、按次回收子进程并返回终答或提问中断。</desc>
+  <desc id="cf-acp-zh-desc">展示单个逐席位 FIFO 执行器如何在单 Rust 二进制内驱动 6 个原生 ACP stdio Agent 与 5 个进程内 ACP 桥接，即时记录原生会话 ID、按次回收子进程并返回终答或提问中断。</desc>
   <defs>
     <pattern id="cf-acp-zh-dots" width="24" height="24" patternUnits="userSpaceOnUse">
       <circle cx="2" cy="2" r="1" fill="#94a3b8" opacity="0.22"/>
@@ -92,18 +92,22 @@
     <text x="772" y="312" class="mono" fill="#065f3d">rxa acp · 禁自动更新</text>
   </g>
 
-  <g id="cf-acp-zh-bridge" data-bp-node="inprocess-bridges" data-bp-label="路径 B：4 个进程内 ACP v1 桥接">
+  <g id="cf-acp-zh-bridge" data-bp-node="inprocess-bridges" data-bp-label="路径 B：5 个进程内 ACP v1 桥接">
     <rect x="356" y="362" width="600" height="208" rx="14" fill="#f5f3ff" stroke="#6b4aa8" stroke-width="1.8"/>
-    <text x="376" y="392" class="box-title" fill="#4c1d95">路径 B · 4 个进程内 ACP v1 桥接（内存双工通道）</text>
+    <text x="376" y="392" class="box-title" fill="#4c1d95">路径 B · 5 个进程内 ACP v1 桥接（内存双工通道）</text>
     <text x="376" y="414" class="body">在单二进制内部适配非 ACP 原生命令行，让所有席位共享同一套取消与终答契约</text>
 
-    <rect x="376" y="430" width="272" height="58" rx="8" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
-    <text x="390" y="452" class="sub-h">Codex（app-server JSON-RPC）</text>
-    <text x="390" y="472" class="mono" fill="#4c1d95">thread/start · resume · archive</text>
+    <rect x="376" y="430" width="176" height="58" rx="8" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
+    <text x="390" y="452" class="sub-h">Codex (app-server)</text>
+    <text x="390" y="472" class="mono" fill="#4c1d95">thread/start · resume</text>
 
-    <rect x="664" y="430" width="272" height="58" rx="8" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
-    <text x="678" y="452" class="sub-h">Claude Code（无头 CLI）</text>
-    <text x="678" y="472" class="mono" fill="#4c1d95">claude -p stream-json · --resume</text>
+    <rect x="568" y="430" width="176" height="58" rx="8" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
+    <text x="582" y="452" class="sub-h">Claude Code</text>
+    <text x="582" y="472" class="mono" fill="#4c1d95">claude -p · --resume</text>
+
+    <rect x="760" y="430" width="176" height="58" rx="8" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
+    <text x="774" y="452" class="sub-h">Pi (RPC)</text>
+    <text x="774" y="472" class="mono" fill="#4c1d95">pi --mode rpc</text>
 
     <rect x="376" y="500" width="272" height="58" rx="8" fill="#ffffff" stroke="#7357b3" stroke-width="1.2"/>
     <text x="390" y="522" class="sub-h">Antigravity CLI（别名 gemini）</text>

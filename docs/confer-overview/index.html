@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Confer Overview</title>
   <meta name="description" content="Local multi-agent rooms over stdio MCP with private per-seat FIFO queues, unified ACP v1 execution, and native CLI session ownership.">
-  <meta name="confer-snapshot-commit" content="fffdbf1a07c3f46efd289c8a7f2ab4883d8f5929">
+  <meta name="confer-snapshot-commit" content="ffa40833e8c48f56461b9d4f6c3cded1c93812dd">
   <meta property="og:title" content="Confer Overview">
   <meta property="og:description" content="Coordinate installed coding agents in one controlled local room over MCP.">
   <meta property="og:type" content="website">
@@ -55,7 +55,7 @@
           </div>
           <div>
             <span data-copy="metaEcoLabel">COVERAGE</span>
-            <span data-copy="metaEcoVal">10 execution seats · 15 setup hosts</span>
+            <span data-copy="metaEcoVal">11 seat types · 16 hosts</span>
           </div>
           <div>
             <span data-copy="metaRunLabel">RUNTIME</span>
@@ -225,8 +225,8 @@
     <section id="ecosystem" class="chapter tinted" data-rail-title="Agents & Hosts" data-rail-key="railEco">
       <div class="chapter-inner">
         <div class="eyebrow" data-copy="ecoEyebrow">05 · ECOSYSTEM &amp; SETUP</div>
-        <h2 data-copy="ecoTitle">Ten execution seats and fifteen supported MCP and Skill hosts</h2>
-        <p class="lede"><span data-copy="ecoLede1">Ten coding CLIs run as both </span><strong class="lede-focus" data-copy="ecoLede2">room seats and hosts</strong><span data-copy="ecoLede3">. Five more tools install Confer as </span><mark class="lede-accent" data-copy="ecoLede4">MCP and Skill hosts</mark><span data-copy="ecoLede5"> without adding seat adapters.</span></p>
+        <h2 data-copy="ecoTitle">Eleven seat types and sixteen MCP and Skill hosts</h2>
+        <p class="lede"><span data-copy="ecoLede1">Eleven coding CLIs run as both </span><strong class="lede-focus" data-copy="ecoLede2">room seats and hosts</strong><span data-copy="ecoLede3">. Five more tools install Confer as </span><mark class="lede-accent" data-copy="ecoLede4">MCP and Skill hosts</mark><span data-copy="ecoLede5"> without adding seat adapters.</span></p>
 
         <div class="logo-group">
           <div class="logo-group-head">
@@ -244,6 +244,7 @@
             <div class="logo-tile" role="listitem"><img src="./assets/logos/devin.svg" width="20" height="20" alt="Devin for Terminal"><span>Devin CLI</span></div>
             <div class="logo-tile" role="listitem"><img src="./assets/logos/opencode.svg" width="20" height="20" alt="OpenCode"><span>OpenCode</span></div>
             <div class="logo-tile" role="listitem"><img src="./assets/logos/rx.svg" width="20" height="20" alt="Rx"><span>Rx (rxa)</span></div>
+            <div class="logo-tile" role="listitem"><span>Pi</span></div>
           </div>
         </div>
 
@@ -291,11 +292,11 @@
       <div class="chapter-inner">
         <div class="eyebrow" data-copy="acpEyebrow">06 · EXECUTION ENGINE</div>
         <h2 data-copy="acpTitle">MCP on the outside, unified ACP v1 lifecycle on the inside</h2>
-        <p class="lede"><span data-copy="acpLede1">Six native ACP agents connect directly over stdio, while four headless CLIs run through </span><strong class="lede-focus" data-copy="acpLede2">in-process ACP bridges</strong><span data-copy="acpLede3"> inside one binary.</span></p>
+        <p class="lede"><span data-copy="acpLede1">Six agents use ACP over stdio. Five others use </span><strong class="lede-focus" data-copy="acpLede2">in-process ACP bridges</strong><span data-copy="acpLede3"> inside one binary.</span></p>
 
         <figure class="diagram-shell">
           <div class="diagram-scroll" tabindex="0" role="region" aria-label="Confer ACP v1 dual-path execution engine diagram" data-label="acpRegionLabel">
-            <img id="acp-diagram-img" class="arch-svg" src="./assets/confer-acp-engine.svg" width="1360" height="660" alt="Confer ACP v1 execution engine diagram comparing six native ACP stdio seats and four in-process ACP bridges">
+            <img id="acp-diagram-img" class="arch-svg" src="./assets/confer-acp-engine.svg" width="1360" height="660" alt="Confer ACP v1 execution engine diagram comparing six native ACP stdio seats and five in-process ACP bridges">
           </div>
           <figcaption class="diagram-caption">
             <span class="mobile-only-hint" data-copy="acpMobileHint">Scroll sideways to view the full diagram.</span>
@@ -354,7 +355,22 @@
     <section id="mcp-surface" class="chapter" data-rail-title="MCP Tools" data-rail-key="railMcp">
       <div class="chapter-inner">
         <div class="eyebrow" data-copy="mcpEyebrow">08 · MCP SURFACE &amp; CALLER GUARDRAILS</div>
-        <h2 data-copy="mcpTitle">Eight focused tools with output budgets and input circuit breakers</h2>
+        <h2 data-copy="mcpTitle">Three model tools and eight room tools</h2>
+
+        <div class="invariant-strip">
+          <div class="mcp-tool-card">
+            <div class="mcp-tool-name">list_models</div>
+            <div class="mcp-tool-desc" data-copy="mcpListModels">Search native catalogs by model or family to see which agents and providers offer each model.</div>
+          </div>
+          <div class="mcp-tool-card">
+            <div class="mcp-tool-name">resolve_model</div>
+            <div class="mcp-tool-desc" data-copy="mcpResolveModel">Select an agent and model for a new seat without starting a session. An explicit agent overrides preferences for this call.</div>
+          </div>
+          <div class="mcp-tool-card">
+            <div class="mcp-tool-name">model_preferences</div>
+            <div class="mcp-tool-desc" data-copy="mcpPreferences">List personal preferences. Save or clear permanent or temporary preferences only on explicit user request.</div>
+          </div>
+        </div>
 
         <div class="mcp-tool-grid">
           <div class="mcp-tool-card">
@@ -419,7 +435,7 @@
       <div class="chapter-inner">
         <div class="eyebrow" data-copy="stEyebrow">09 · STATE ARCHITECTURE</div>
         <h2 data-copy="stTitle">Disposable room metadata, ephemeral queues, native transcripts</h2>
-        <p class="lede"><strong class="lede-focus" data-copy="stLede1">Deleting rooms.json never deletes a conversation.</strong><span data-copy="stLede2"> Confer persists only addressing pointers and leaves full history inside </span><mark class="lede-accent" data-copy="stLede3">each native CLI store</mark><span data-copy="stLede4">.</span></p>
+        <p class="lede"><strong class="lede-focus" data-copy="stLede1">Deleting rooms.json never deletes a conversation.</strong><span data-copy="stLede2"> Hosts share personal model preferences in a separate file. Full transcripts stay in </span><mark class="lede-accent" data-copy="stLede3">each native CLI store</mark><span data-copy="stLede4">.</span></p>
 
         <figure class="diagram-shell">
           <div class="diagram-scroll" tabindex="0" role="region" aria-label="Confer three-tier state separation diagram" data-label="stateRegionLabel">
@@ -566,6 +582,15 @@
                 <td><span class="matrix-note" data-copy="rcR3Model">CLI --model / --effort flags; Devin rejects reasoning_effort upfront</span></td>
                 <td><span class="badge-own role-a" data-copy="rcR3Rule">Fail fast locally</span></td>
               </tr>
+              <tr>
+                <th>
+                  <span data-copy="rcR4Name">Pi Bridge</span>
+                  <span class="matrix-cmd">pi --mode rpc</span>
+                </th>
+                <td><span class="matrix-note" data-copy="rcR4Ready">Pi executable plus auth.json, models.json or a supported provider key</span></td>
+                <td><span class="matrix-note" data-copy="rcR4Model">Confer reads back the requested provider/model and thinking level over RPC before it sends the prompt.</span></td>
+                <td><span class="badge-own role-a" data-copy="rcR4Rule">Stop on mismatch</span></td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -574,10 +599,11 @@
           <div class="callout-label" data-copy="rcCallLabel">ZERO SILENT SUBSTITUTION</div>
           <div class="ui-strip">
             <span class="ui-chip is-warn" data-copy="rcChip1">locally_ready ≠ quota guaranteed</span>
-            <span class="ui-chip is-no" data-copy="rcChip2">✕ Never infer agent from model</span>
+            <span class="ui-chip is-no" data-copy="rcChip2">Named models require an agent in seat requests</span>
             <span class="ui-chip is-no" data-copy="rcChip3">✕ Never replace unavailable explicit seat</span>
           </div>
           <p data-copy="rcCallBody">If an explicitly named agent is unavailable or misconfigured, create_room and add_seat fail without mutating room state.</p>
+          <p data-copy="rcQuota">To request quota data from Codex or Antigravity, set include_quota=true in list_models or resolve_model. Unknown quota alone never changes the selection.</p>
         </div>
       </div>
     </section>
@@ -683,7 +709,7 @@
     <section id="skills-workflow" class="chapter tinted" data-rail-title="Skills & Workflow" data-rail-key="railWorkflow">
       <div class="chapter-inner">
         <div class="eyebrow" data-copy="wfEyebrow">15 · AGENT SKILLS &amp; WORKFLOW</div>
-        <h2 data-copy="wfTitle">Bundled Skills turn eight low-level tools into disciplined teamwork</h2>
+        <h2 data-copy="wfTitle">The Confer Skill guides model selection and room coordination</h2>
 
         <div class="ext-split">
           <div class="stack-note">
@@ -747,7 +773,7 @@
           </div>
           <div class="cap-cell tone-purple">
             <div class="cap-head"><span class="cap-name" data-copy="cap06T">In-Process Bridges</span></div>
-            <div class="cap-sub" data-copy="cap06S">Codex, Claude, Antigravity, Devin</div>
+            <div class="cap-sub" data-copy="cap06S">Codex, Claude, Antigravity, Devin, Pi</div>
           </div>
           <div class="cap-cell tone-purple">
             <div class="cap-head"><span class="cap-name" data-copy="cap07T">Model &amp; Effort Pin</span></div>

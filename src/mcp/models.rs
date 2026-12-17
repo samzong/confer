@@ -76,10 +76,10 @@ async fn lookup(
     );
     let only = agent.map(preferences::target).transpose()?;
     let mut catalog = catalog::discover(only).await?;
-    identity::filter(&mut catalog.rows, query, resolve);
     if let Some(route) = agent {
         catalog.rows.retain(|r| matches_route(r, route));
     }
+    identity::filter(&mut catalog.rows, query, resolve);
     if quota {
         catalog::observe(&mut catalog.rows).await
     }
@@ -111,7 +111,7 @@ pub(super) async fn list(args: ListModelsArgs) -> Result<Value> {
         .into_values()
         .map(|rows| {
             let name = Name::new(&rows[0].label);
-            let rule = preferences::matching(&rules, &name);
+            let rule = preferences::matching(&rules, &name, None);
             json!({"name":name.id,"family":name.family(),"routes":rows,"preference":rule})
         })
         .collect::<Vec<_>>();
@@ -137,6 +137,7 @@ fn select<'a>(
     order: &[String],
     source: &'static str,
     unavailable: &[&str],
+    effort: Option<&str>,
 ) -> (Option<&'a Route>, &'static str) {
     let mut reason = "preferred_route_unavailable";
     for target in order {
@@ -157,11 +158,20 @@ fn select<'a>(
         {
             return (None, "ambiguous_route");
         }
-        let versions = newest(&candidates);
-        if versions.len() != 1 {
-            return (None, "ambiguous_route");
+        let mut versions = newest(&candidates);
+        if versions
+            .iter()
+            .any(|&i| candidates[i].effort.as_deref() == effort)
+        {
+            versions.retain(|&i| candidates[i].effort.as_deref() == effort);
+        } else if effort.is_some() {
+            versions.retain(|&i| candidates[i].effort.is_none());
         }
-        let chosen = candidates[versions[0]];
+        let chosen = match versions.as_slice() {
+            [i] => candidates[*i],
+            [] => return (None, "unsupported_effort"),
+            _ => return (None, "ambiguous_route"),
+        };
         if chosen
             .quota
             .as_ref()
@@ -180,9 +190,16 @@ fn choose<'a>(
     agent: Option<&String>,
     preference: Option<&preferences::Preference>,
     unavailable: &[&str],
+    effort: Option<&str>,
 ) -> (Option<&'a Route>, &'static str) {
     if let Some(agent) = agent {
-        return select(rows, std::slice::from_ref(agent), "explicit", unavailable);
+        return select(
+            rows,
+            std::slice::from_ref(agent),
+            "explicit",
+            unavailable,
+            effort,
+        );
     }
     if let Some(rule) = preference {
         let source = if rule.until.is_some() {
@@ -190,7 +207,7 @@ fn choose<'a>(
         } else {
             "preference"
         };
-        return select(rows, &rule.prefer, source, unavailable);
+        return select(rows, &rule.prefer, source, unavailable, effort);
     }
     let natives: BTreeSet<_> = rows
         .iter()
@@ -198,19 +215,18 @@ fn choose<'a>(
         .map(|r| r.agent.id())
         .collect();
     if let Some(id) = natives.first().filter(|_| natives.len() == 1) {
-        return select(rows, &[id.to_string()], "native", unavailable);
+        return select(rows, &[id.to_string()], "native", unavailable, effort);
     }
     (None, "confirm_route")
 }
 
-fn seat(row: &Route, query: &str, effort: Option<&str>) -> Result<Value> {
+fn seat(row: &Route, effort: Option<&str>) -> Result<Value> {
     let mut separate = effort;
     let mut model = row.model.clone();
     if !row.efforts.is_empty() {
-        let pinned = row.efforts.iter().find(|e| format!("{model}-{e}") == query);
-        if let Some(level) = effort.or(pinned.map(String::as_str)) {
+        if let Some(level) = effort {
             ensure!(
-                pinned.is_none_or(|e| e == level) && row.efforts.iter().any(|e| e == level),
+                row.efforts.iter().any(|e| e == level),
                 "This route does not offer the requested effort."
             );
             model = format!("{model}-{level}");
@@ -244,17 +260,27 @@ pub(super) async fn resolve(args: ResolveModelArgs) -> Result<Value> {
 }
 
 fn resolve_from(
-    data: catalog::Catalog,
+    mut data: catalog::Catalog,
     rules: &[preferences::Preference],
     args: ResolveModelArgs,
 ) -> Result<Value> {
-    let mut rows: Vec<_> = data.rows.iter().collect();
-    let query = args.model.trim();
+    let requested = Name::new(args.model.trim());
+    let suffix = requested
+        .id
+        .rsplit_once('-')
+        .filter(|(_, level)| data.rows.iter().all(|r| r.effort.as_deref() == Some(level)));
+    if !args.model.contains('/') {
+        identity::retain_named_lines(
+            &mut data.rows,
+            suffix.map_or(&requested.id, |(base, _)| base),
+        );
+    }
+    let rows = &data.rows;
     let effort = args.reasoning_effort.as_deref();
     let mut preference = None;
     let mut selected = Value::Null;
     let mut route = None;
-    let mut alternatives: Vec<_> = data.rows.iter().collect();
+    let mut chosen_index = None;
     let reason = if rows.is_empty() {
         if data.unavailable.is_empty() {
             "not_found"
@@ -267,38 +293,37 @@ fn resolve_from(
     {
         "ambiguous_model"
     } else {
-        let exact = rows.iter().any(|r| r.effort.is_some() && r.model == query);
-        if exact {
-            rows.retain(|r| {
-                r.model == query
-                    || r.efforts
-                        .iter()
-                        .any(|e| format!("{}-{e}", r.model) == query)
-            })
+        let key = rows
+            .iter()
+            .map(|r| Name::new(&r.label))
+            .max_by(|a, b| a.version.cmp(&b.version))
+            .unwrap();
+        let variant = suffix.map(|(_, level)| Name::new(&format!("{}-{level}", key.id)));
+        preference = preferences::matching(rules, &key, variant.as_ref());
+        let pinned = preference.is_some_and(|rule| !Name::new(&rule.model).version.is_empty());
+        if pinned && requested.version.is_empty() {
+            for row in data.rows.iter_mut().filter(|r| r.alias) {
+                identity::pin_alias(row, &key.version);
+            }
         }
-        if let Some(level) = effort {
-            rows.retain(|r| r.effort.as_deref().is_none_or(|e| e == level));
-        }
-        if rows.is_empty() {
-            return bounded(
-                json!({"selected":null,"reason":"unsupported_effort","alternatives":data.rows}),
-                "alternatives",
-                args.full_output,
-            );
-        }
-        let key = Name::new(&rows[newest(&rows)[0]].label);
-        preference = preferences::matching(rules, &key);
-        if preference.is_some_and(|rule| !Name::new(&rule.model).version.is_empty()) {
-            rows.retain(|row| Name::new(&row.label).version == key.version);
-        }
-        let (choice, mut reason) =
-            choose(&rows, args.agent.as_ref(), preference, &data.unavailable);
+        let candidates: Vec<_> = data
+            .rows
+            .iter()
+            .filter(|r| !pinned || Name::new(&r.label).version == key.version)
+            .collect();
+        let (choice, mut reason) = choose(
+            &candidates,
+            args.agent.as_ref(),
+            preference,
+            &data.unavailable,
+            effort,
+        );
         if let Some(row) = choice {
-            alternatives.sort_by_key(|r| !std::ptr::eq(*r, row));
-            match seat(row, query, effort) {
+            chosen_index = data.rows.iter().position(|r| std::ptr::eq(r, row));
+            match seat(row, effort) {
                 Ok(spec) => {
                     selected = spec;
-                    route = Some(row.route.as_str());
+                    route = Some(row.route.clone());
                 }
                 Err(_) if effort.is_some() => reason = "unsupported_effort",
                 Err(_) => reason = "unsupported_model",
@@ -306,8 +331,11 @@ fn resolve_from(
         }
         reason
     };
+    if let Some(index) = chosen_index {
+        data.rows[..=index].rotate_right(1);
+    }
     bounded(
-        json!({"selected":selected,"route":route,"reason":reason,"preference":preference,"alternatives":alternatives,"unavailable_catalogs":data.unavailable}),
+        json!({"selected":selected,"route":route,"reason":reason,"preference":preference,"alternatives":data.rows,"unavailable_catalogs":data.unavailable}),
         "alternatives",
         args.full_output,
     )

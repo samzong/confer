@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" data-blueprint-diagram="true" viewBox="0 0 1360 820" role="img" aria-labelledby="cf-arch-zh-title cf-arch-zh-desc" font-family="'MiSans', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', Inter, system-ui, sans-serif" text-rendering="geometricPrecision">
   <title id="cf-arch-zh-title">Confer 系统全景架构</title>
-  <desc id="cf-arch-zh-desc">Confer 三层本地多 Agent 架构图：顶层为不占执行席位的宿主协调者，中层为单 Rust 二进制 MCP 服务（8 个工具、逐席位私有 FIFO 队列与统一 ACP v1 执行层），底层分离为可丢弃房间缓存与租约、各 CLI 原生会话库，以及共享无沙箱的工作区根目录。</desc>
+  <desc id="cf-arch-zh-desc">Confer 三层本地多 Agent 架构图：顶层为不占执行席位的宿主协调者，中层为单 Rust 二进制 MCP 服务（3 个模型工具、8 个房间工具、逐席位私有 FIFO 队列与统一 ACP v1 执行层），底层分离为可丢弃房间缓存与租约、各 CLI 原生会话库，以及共享无沙箱的工作区根目录。</desc>
   <defs>
     <pattern id="cf-zh-dots" width="24" height="24" patternUnits="userSpaceOnUse">
       <circle cx="2" cy="2" r="1" fill="#94a3b8" opacity="0.22"/>
@@ -39,7 +39,7 @@
 
   <text x="36" y="50" class="kicker">CONFER · 系统全景架构</text>
   <text x="36" y="82" class="title">单二进制 MCP 路由器连接宿主、私有席位队列与三层状态</text>
-  <text x="36" y="106" class="subtitle">宿主在席位之外掌管拆解与中继；Confer 仅做私有路由与生命周期管理，对话正文留在各工具原生目录</text>
+  <text x="36" y="106" class="subtitle">宿主在席位之外掌管拆解与中继；Confer 负责模型选择、私有路由与生命周期管理，对话正文留在各工具原生目录</text>
 
   <g id="cf-zh-plane-host" data-bp-node="host" data-bp-label="宿主协调者（不占执行席位）">
     <rect x="36" y="128" width="1288" height="114" rx="14" fill="#ffffff" stroke="#2a357a" stroke-width="1.6"/>
@@ -62,17 +62,18 @@
     <rect x="36" y="286" width="1288" height="278" rx="16" fill="#f5f6fa" stroke="#0a0a0f" stroke-width="2"/>
     <text x="58" y="314" class="plane-title">2. Confer 单 Rust 二进制（confer mcp 走 stdio · 无后台守护进程 · 无内置数据库）</text>
 
-    <g id="cf-zh-node-mcp" data-bp-node="mcp-tools" data-bp-label="8 个有界 MCP 工具与调用护栏">
+    <g id="cf-zh-node-mcp" data-bp-node="mcp-tools" data-bp-label="11 个 MCP 工具">
       <rect x="56" y="332" width="386" height="212" rx="12" fill="#eceefa" stroke="#2a357a" stroke-width="1.5"/>
-      <text x="74" y="360" class="box-title" fill="#1b2354">8 个有界 MCP 工具</text>
+      <text x="74" y="360" class="box-title" fill="#1b2354">11 个 MCP 工具</text>
       <line x1="74" y1="374" x2="424" y2="374" stroke="#4c5ca8" stroke-width="1"/>
       <text x="74" y="398" class="sub-h">房间与席位管理</text>
       <text x="74" y="418" class="body">create_room · list_rooms · add_seat · retire_seat</text>
-      <text x="74" y="446" class="sub-h">投递、取消与恢复</text>
-      <text x="74" y="466" class="body">send_message · wait_output · cancel_delivery · clear</text>
-      <text x="74" y="494" class="sub-h">调用方护栏</text>
-      <text x="74" y="514" class="body">8,800 B 水注折叠输出 + 嵌套参数异常熔断提示</text>
-      <text x="74" y="534" class="mono" fill="#1b2354">工作区作用域调用一律校验规范化根目录</text>
+      <text x="74" y="442" class="sub-h">投递、取消与恢复</text>
+      <text x="74" y="459" class="body">send_message · wait_output</text>
+      <text x="74" y="476" class="body">cancel_delivery · clear_uncertain_delivery</text>
+      <text x="74" y="498" class="sub-h">模型与个人偏好 · 无需工作区</text>
+      <text x="74" y="516" class="body">list_models · resolve_model · model_preferences</text>
+      <text x="74" y="534" class="mono" fill="#1b2354">按需查询额度 · 仅限 Codex 与 Antigravity</text>
     </g>
 
     <g id="cf-zh-node-router" data-bp-node="room-router" data-bp-label="私有房间路由与逐席位 FIFO 队列">
@@ -94,8 +95,8 @@
       <line x1="954" y1="374" x2="1286" y2="374" stroke="#7357b3" stroke-width="1"/>
       <text x="954" y="398" class="sub-h">6 个原生 ACP stdio 席位</text>
       <text x="954" y="418" class="body">Cursor · Grok · Copilot · Kimi Code · OpenCode · Rx</text>
-      <text x="954" y="446" class="sub-h">4 个进程内 ACP 桥接</text>
-      <text x="954" y="466" class="body">Codex app-server · Claude · Antigravity · Devin ATIF</text>
+      <text x="954" y="446" class="sub-h">5 个进程内 ACP 桥接</text>
+      <text x="954" y="466" class="body">Codex · Claude · Antigravity · Devin · Pi</text>
       <text x="954" y="494" class="sub-h">按次拉起、完结回收</text>
       <text x="954" y="514" class="body">精确绑定并续接原生会话 ID，不养常驻空闲进程池</text>
       <text x="954" y="534" class="mono" fill="#4c1d95">原生取消 -> 进程组与子孙进程扫描回收</text>

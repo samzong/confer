@@ -32,7 +32,7 @@
 
   <text x="36" y="50" class="kicker">CONFER · 状态三分离设计</text>
   <text x="36" y="82" class="title">房间路由缓存可随时删除，对话历史永远留给原生工具自己</text>
-  <text x="36" y="106" class="subtitle">Confer 拒绝维护第二份对话数据库；每一层只承担与自身职责匹配的持久性保证</text>
+  <text x="36" y="106" class="subtitle">各宿主共用的个人偏好保存在 $XDG_CONFIG_HOME/confer/model-preferences.json，清理房间缓存不会删除偏好。</text>
 
   <g id="cf-st-zh-col1" data-bp-node="durable-cache" data-bp-label="第一层：可丢弃房间缓存（rooms.json v3）">
     <rect x="36" y="138" width="400" height="394" rx="14" fill="#eceefa" stroke="#2a357a" stroke-width="1.8"/>
@@ -88,7 +88,7 @@
     <rect x="946" y="222" width="356" height="122" rx="10" fill="#ffffff" stroke="#2c7a56" stroke-width="1.2"/>
     <text x="962" y="246" class="sub-h">唯一对话历史真值</text>
     <text x="962" y="268" class="body">· Claude、Codex、Cursor、Grok、Antigravity 目录</text>
-    <text x="962" y="288" class="body">· Copilot、Kimi、Devin、OpenCode、$RX_HOME</text>
+    <text x="962" y="288" class="body">· Copilot、Kimi、Devin、OpenCode、Rx、Pi</text>
     <text x="962" y="308" class="body">· 完整保留工具轨迹、推理内容与多轮问答</text>
     <text x="962" y="328" class="body">· Confer 只保存稳定的会话 ID 指向它</text>
 

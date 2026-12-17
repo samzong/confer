@@ -10,7 +10,7 @@ Run installed coding CLIs as private seats over stdio MCP. The host decomposes w
 
 LICENSE MIT Open Source
 
-COVERAGE 10 execution seats · 15 setup hosts
+COVERAGE 11 seat types · 16 hosts
 
 RUNTIME Single Rust binary · Zero daemon
 
@@ -146,9 +146,9 @@ Scroll sideways to view the full diagram. [Open SVG ↗](./assets/confer-archite
 
 05 · ECOSYSTEM & SETUP
 
-## Ten execution seats and fifteen supported MCP and Skill hosts
+## Eleven seat types and sixteen MCP and Skill hosts
 
-Ten coding CLIs run as both room seats and hosts. Five more tools install Confer as MCP and Skill hosts without adding seat adapters.
+Eleven coding CLIs run as both room seats and hosts. Five more tools install Confer as MCP and Skill hosts without adding seat adapters.
 
 EXECUTION SEATS & MCP HOSTS Run private room turns and host Confer rooms
 
@@ -171,6 +171,8 @@ EXECUTION SEATS & MCP HOSTS Run private room turns and host Confer rooms
 [OpenCode]OpenCode
 
 [Rx]Rx (rxa)
+
+Pi
 
 ADDITIONAL MCP & SKILL HOSTS Host rooms and install Skills without acting as seat adapters
 
@@ -206,9 +208,9 @@ File-based hosts accept explicit selection even without a CLI binary on PATH. Au
 
 ## MCP on the outside, unified ACP v1 lifecycle on the inside
 
-Six native ACP agents connect directly over stdio, while four headless CLIs run through in-process ACP bridges inside one binary.
+Six agents use ACP over stdio. Five others use in-process ACP bridges inside one binary.
 
-[Confer ACP v1 execution engine diagram comparing six native ACP stdio seats and four in-process ACP bridges]
+[Confer ACP v1 execution engine diagram comparing six native ACP stdio seats and five in-process ACP bridges]
 
 Scroll sideways to view the full diagram. [Open SVG ↗](./assets/confer-acp-engine.svg)
 
@@ -254,7 +256,19 @@ No unbounded agent-to-agent loops
 
 08 · MCP SURFACE & CALLER GUARDRAILS
 
-## Eight focused tools with output budgets and input circuit breakers
+## Three model tools and eight room tools
+
+list_models
+
+Search native catalogs by model or family to see which agents and providers offer each model.
+
+resolve_model
+
+Select an agent and model for a new seat without starting a session. An explicit agent overrides preferences for this call.
+
+model_preferences
+
+List personal preferences. Save or clear permanent or temporary preferences only on explicit user request.
 
 create_room
 
@@ -304,7 +318,7 @@ Accepts JSON-encoded nested fields and rejects corrupted scalars with the exact 
 
 ## Disposable room metadata, ephemeral queues, native transcripts
 
-Deleting rooms.json never deletes a conversation. Confer persists only addressing pointers and leaves full history inside each native CLI store.
+Deleting rooms.json never deletes a conversation. Hosts share personal model preferences in a separate file. Full transcripts stay in each native CLI store.
 
 [Confer three-tier state separation diagram showing rooms.json metadata cache, seat-locks and in-process memory, and CLI-owned native session stores]
 
@@ -391,12 +405,15 @@ honesty  -> cancellation stops tracked trees; it never undoes files already writ
 | Native ACP Seats Cursor · Grok · Copilot · Kimi · OpenCode · Rx | Binary on PATH + local auth markers (OpenCode needs binary only) | ACP config options (effort / thinking / variant); Rx uses provider/model | Validate before save |
 | Codex Bridge codex app-server | codex executable + OPENAI_API_KEY or ~/.codex/auth.json | thread/start + turn/start model & effort; auto unarchive on resume | Native archive sync |
 | CLI Bridges Claude · Antigravity (gemini) · Devin | Executable + local credentials or XDG auth files | CLI --model / --effort flags; Devin rejects reasoning_effort upfront | Fail fast locally |
+| Pi Bridge pi --mode rpc | Pi executable plus auth.json, models.json or a supported provider key | Confer reads back the requested provider/model and thinking level over RPC before it sends the prompt. | Stop on mismatch |
 
 ZERO SILENT SUBSTITUTION
 
-locally_ready ≠ quota guaranteed ✕ Never infer agent from model ✕ Never replace unavailable explicit seat
+locally_ready ≠ quota guaranteed Named models require an agent in seat requests ✕ Never replace unavailable explicit seat
 
 If an explicitly named agent is unavailable or misconfigured, create_room and add_seat fail without mutating room state.
+
+To request quota data from Codex or Antigravity, set include_quota=true in list_models or resolve_model. Unknown quota alone never changes the selection.
 
 13 · HONEST SECURITY BOUNDARY
 
@@ -447,7 +464,7 @@ Confer isolates seat messages, not files. Give parallel writers separate Git wor
 
 15 · AGENT SKILLS & WORKFLOW
 
-## Bundled Skills turn eight low-level tools into disciplined teamwork
+## The Confer Skill guides model selection and room coordination
 
 BUNDLED · CONFER SKILL
 
@@ -501,7 +518,7 @@ Cursor, Grok, Copilot, Kimi, OpenCode, Rx
 
 In-Process Bridges
 
-Codex, Claude, Antigravity, Devin
+Codex, Claude, Antigravity, Devin, Pi
 
 Model & Effort Pin
 
