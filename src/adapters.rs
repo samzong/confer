@@ -142,7 +142,15 @@ pub(crate) fn resume_command(
         AgentKind::Opencode => format!("opencode --session {session}"),
         AgentKind::Rx => format!("rxa --resume {session}"),
         AgentKind::Devin => format!("devin --resume {session}"),
-        AgentKind::Pi => format!("pi --session {session}"),
+        AgentKind::Pi => {
+            let mut command = format!("pi --session {session}");
+            if std::env::var_os("PI_CODING_AGENT_DIR").is_some_and(|dir| !dir.is_empty()) {
+                let dir = pi_agent_dir().ok()?;
+                command.push_str(" --agent-dir ");
+                command.push_str(&shell_quote(dir.to_str()?));
+            }
+            command
+        }
         AgentKind::Cursor => return None,
     };
     Some(format!("cd {} && {resume}", shell_quote(workspace)))

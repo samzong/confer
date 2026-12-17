@@ -87,6 +87,28 @@ impl Connection {
         }
     }
 
+    async fn resolve_model<'a>(&mut self, model: &'a str) -> Result<(&'a str, &'a str)> {
+        let parts = model_parts(model)?;
+        if !parts.1.contains('/') {
+            return Ok(parts);
+        }
+        let catalog = self.request(json!({"type":"get_available_models"})).await?;
+        let models = catalog["models"].as_array().context("missing Pi models")?;
+        let mut matches = model.match_indices('/').filter_map(|(index, _)| {
+            let (provider, rest) = model.split_at(index);
+            let id = &rest[1..];
+            models
+                .iter()
+                .any(|entry| entry["provider"] == provider && entry["id"] == id)
+                .then_some((provider, id))
+        });
+        let selected = matches
+            .next()
+            .context("Pi did not list this provider/model pair")?;
+        ensure!(matches.next().is_none(), "ambiguous Pi provider/model ID");
+        Ok(selected)
+    }
+
     async fn prepare(&mut self, invocation: &Invocation) -> Result<Value> {
         if let Some(expected) = &invocation.native_session_id {
             let state = self
@@ -99,7 +121,10 @@ impl Connection {
                 "Pi did not restore the saved session"
             );
         }
-        let selected = invocation.model.as_deref().map(model_parts).transpose()?;
+        let selected = match &invocation.model {
+            Some(model) => Some(self.resolve_model(model).await?),
+            None => None,
+        };
         if let Some((provider, id)) = selected {
             self.request(json!({"type":"set_model","provider":provider,"modelId":id}))
                 .await
