@@ -16,10 +16,10 @@ The following products can act as external room participants and as MCP hosts:
 | `codex` | Codex | `codex exec` | native `codex mcp` command |
 | `cursor` | Cursor Agent | `agent` or `cursor-agent` | `~/.cursor/mcp.json` |
 | `grok` | Grok Build | `grok` | native `grok mcp` command |
-| `agy` | Antigravity CLI (alias: `gemini`; Gemini models use this seat via the `model` field) | `agy` | native `agy mcp` command |
-| `copilot` | GitHub Copilot CLI | `copilot` | native `copilot mcp` command |
+| `agy` | Antigravity CLI (alias: `gemini`; Gemini models use this seat via the `model` field) | `agy` | native `agy mcp` command, or `~/.gemini/config/mcp_config.json` when `agy` is not on `PATH` |
+| `copilot` | GitHub Copilot CLI | `copilot` | `$COPILOT_HOME/mcp-config.json` (default `~/.copilot/mcp-config.json`) |
 | `kimi` | Kimi Code | `kimi` | `$KIMI_CODE_HOME/mcp.json` (default `~/.kimi-code/mcp.json`) |
-| `devin` | Devin for Terminal | `devin` | native `devin mcp` command |
+| `devin` | Devin for Terminal | `devin` | `$XDG_CONFIG_HOME/devin/mcp_config.json` (default `~/.config/devin/mcp_config.json`) |
 | `opencode` | OpenCode | `opencode` | `$XDG_CONFIG_HOME/opencode/opencode.json` (default `~/.config/opencode/opencode.json`) |
 | `rx` | Rx | `rxa acp` | `$RX_HOME/mcp.json` (default `~/.rx/mcp.json`) |
 | `pi` | Pi | `pi --mode rpc` | `$PI_CODING_AGENT_DIR/mcp.json` (default `~/.pi/agent/mcp.json`) |
@@ -37,9 +37,10 @@ Skill paths are roots containing `confer/SKILL.md`; Kitup selects an existing su
 | `kiro` | Kiro IDE and CLI | `~/.kiro/settings/mcp.json` | `~/.kiro/skills` / `.kiro/skills` | [MCP](https://kiro.dev/docs/mcp/configuration/), [Skills](https://kiro.dev/docs/skills/) |
 
 `gemini-cli` selects Google Gemini CLI. The existing `gemini` alias still selects Antigravity (`agy`).
-Droid and Qoder entries include `type: "stdio"`. The other added hosts use their default stdio transport without a `type` field.
-Qwen expands a leading `~/` in `QWEN_HOME` and resolves relative paths from the current directory.
-When `GEMINI_CLI_HOME`, `QWEN_HOME`, or `QODER_CONFIG_DIR` is set, user Skill installation uses that configuration directory's `skills` subdirectory through Kitup.
+All five additional hosts include `type: "stdio"` in their MCP entries.
+MCP installation expands a leading `~/` in directory overrides (`GEMINI_CLI_HOME`, `QWEN_HOME`, `QODER_CONFIG_DIR`, `KIMI_CODE_HOME`, `RX_HOME`, and `PI_CODING_AGENT_DIR`) and rejects relative paths.
+Copilot requires an absolute path in `COPILOT_HOME`. Devin requires a nonempty absolute path in `XDG_CONFIG_HOME`.
+For user Skill installation, `GEMINI_CLI_HOME`, `QWEN_HOME`, `QODER_CONFIG_DIR`, and `PI_CODING_AGENT_DIR` select the `skills` subdirectory through Kitup and accept relative paths inside `HOME`.
 Kitup host specifications require user paths inside `HOME`. An override outside `HOME` fails before installation instead of writing to the default path.
 Auto selection validates overrides only for detected hosts. An absent host with an external override does not block other installations.
 Project Skill paths and explicitly selected unrelated hosts stay unchanged.
@@ -270,16 +271,17 @@ MCP and Skill installation are deliberately independent. `confer mcp install` ne
 
 `confer mcp install` follows each host’s supported registration mechanism. Repeated installation updates the Confer-owned registration without deleting unrelated MCP entries. Uninstall removes only the `confer` entry.
 
-Explicit selection of a file-based host edits its user MCP configuration without requiring its CLI on `PATH`.
-This applies to Cursor, Kimi Code, OpenCode, Rx, Pi, and all five additional hosts in the second table.
-Default selection and `--agent '*'` discover executables on `PATH`: `gemini`, `qwen`, `droid`, `qoder` or `qodercli`, `kiro-cli` or `kiro`, and `rxa` for Rx.
-The six existing native-command hosts still require their CLI on `PATH`.
+Explicit selection of a file-backed host edits its user MCP configuration without requiring its CLI on `PATH`.
+This applies to Cursor, Copilot, Kimi Code, Devin, OpenCode, Rx, Pi, Antigravity fallback (`~/.gemini/config/mcp_config.json`), and all five additional hosts in the second table.
+Default selection and `--agent '*'` discover executables on `PATH` for the sixteen hosts: `claude`, `codex`, `agent` or `cursor-agent`, `grok`, `agy`, `copilot`, `kimi`, `devin`, `opencode`, `rxa`, `pi`, `gemini`, `qwen`, `droid`, `qoder` or `qodercli`, and `kiro-cli` or `kiro`.
+The three CLI-only hosts (`claude`, `codex`, and `grok`) require their CLI on `PATH`.
 Rx installs user Skills in `~/.agents/skills` and project Skills in `.agents/skills`, regardless of `RX_HOME`. Default Skill selection requires `rxa` on `PATH` for Rx. This requirement matches MCP discovery.
-File registration accepts JSON. Invalid JSON, comments, and malformed install targets fail without changing the file.
+File registration accepts JSON. Invalid JSON, JSONC comments, layered configuration barriers (such as `opencode.jsonc`, `OPENCODE_CONFIG`, or `OPENCODE_CONFIG_DIR`), and malformed install targets fail without changing the file.
 Existing non-stdio `confer` entries are not replaced or removed. Existing stdio entry options and unrelated configuration remain intact.
+Copilot entries write `type: "local"` and default `tools: ["*"]`. Devin entries write `transport: "stdio"`.
 Registration does not establish participant readiness or authentication. Restart the host or reload its MCP configuration after installation.
 
-Pi sets `PI_CODING_AGENT` for host detection. Pi Skill installation uses `~/.pi/agent/skills` for the user and `.pi/skills` for a project. The `PI_CODING_AGENT_DIR` override selects the directory for `mcp.json` and user `skills/`. Confer expands a leading `~` and resolves relative paths from its launch directory. Kitup requires user Skill paths inside `HOME`.
+Pi sets `PI_CODING_AGENT` for host detection. Pi Skill installation uses `~/.pi/agent/skills` for the user and `.pi/skills` for a project. The `PI_CODING_AGENT_DIR` override selects the directory for `mcp.json` and user `skills/`. MCP installation expands a leading `~` and rejects relative paths in `PI_CODING_AGENT_DIR`. Skill installation resolves relative paths from the launch directory inside `HOME`.
 
 OpenCode registration writes a local MCP entry with a command array and `enabled=true`, preserving unrelated configuration.
 OpenCode sets `OPENCODE=1` on inherited MCP processes, which Confer uses for host detection.
