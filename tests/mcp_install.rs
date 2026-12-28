@@ -152,7 +152,7 @@ fn host_configuration_directory_overrides_are_respected() {
             "custom/.gemini/settings.json",
         ),
         ("qwen", "QWEN_HOME", "~/custom", "custom/settings.json"),
-        ("qwen", "QWEN_HOME", "~/custom", "custom/settings.json"),
+        ("kimi", "KIMI_CODE_HOME", "~/custom", "custom/mcp.json"),
         (
             "qoder",
             "QODER_CONFIG_DIR",
