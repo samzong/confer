@@ -4,11 +4,11 @@ use serde_json::{Value, json};
 
 fn hosts() -> Vec<(&'static str, &'static str, bool)> {
     vec![
-        ("gemini-cli", ".gemini/settings.json", false),
-        ("qwen", ".qwen/settings.json", false),
+        ("gemini-cli", ".gemini/settings.json", true),
+        ("qwen", ".qwen/settings.json", true),
         ("droid", ".factory/mcp.json", true),
         ("qoder", ".qoder/settings.json", true),
-        ("kiro", ".kiro/settings/mcp.json", false),
+        ("kiro", ".kiro/settings/mcp.json", true),
         ("pi", ".pi/agent/mcp.json", true),
     ]
 }
@@ -148,18 +148,18 @@ fn host_configuration_directory_overrides_are_respected() {
         (
             "gemini-cli",
             "GEMINI_CLI_HOME",
-            "custom",
+            "~/custom",
             "custom/.gemini/settings.json",
         ),
-        ("qwen", "QWEN_HOME", "custom", "custom/settings.json"),
+        ("qwen", "QWEN_HOME", "~/custom", "custom/settings.json"),
         ("qwen", "QWEN_HOME", "~/custom", "custom/settings.json"),
         (
             "qoder",
             "QODER_CONFIG_DIR",
-            "custom",
+            "~/custom",
             "custom/settings.json",
         ),
-        ("rx", "RX_HOME", "custom", "custom/mcp.json"),
+        ("rx", "RX_HOME", "~/custom", "custom/mcp.json"),
         ("pi", "PI_CODING_AGENT_DIR", "~/custom", "custom/mcp.json"),
     ] {
         let dir = tempfile::tempdir().unwrap();
@@ -198,7 +198,10 @@ fn gemini_discovery_and_legacy_alias_select_distinct_products() {
         dir.path(),
         &["mcp", "install", "--agent", "gemini", "--dry-run"],
     ));
-    assert!(legacy.contains("agy mcp add confer confer mcp"), "{legacy}");
+    assert!(
+        legacy.contains("would run: agy mcp add confer -- confer mcp"),
+        "{legacy}"
+    );
     assert!(!dir.path().join(".gemini/settings.json").exists());
     std::fs::remove_file(bin.join("agy")).unwrap();
     success(run(dir.path(), &["mcp", "install"]));

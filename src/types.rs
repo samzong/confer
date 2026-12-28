@@ -99,16 +99,6 @@ impl AgentKind {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::AgentKind;
-
-    #[test]
-    fn gemini_parses_as_antigravity() {
-        assert_eq!(AgentKind::parse("gemini"), Some(AgentKind::Agy));
-    }
-}
-
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(crate) struct HostRecord {
     pub(crate) agent: Option<String>,
@@ -167,4 +157,14 @@ pub(crate) struct Readiness {
     pub(crate) locally_ready: bool,
     pub(crate) executable: Option<String>,
     pub(crate) reason: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AgentKind;
+
+    #[test]
+    fn gemini_parses_as_antigravity() {
+        assert_eq!(AgentKind::parse("gemini"), Some(AgentKind::Agy));
+    }
 }
