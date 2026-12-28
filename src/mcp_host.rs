@@ -1,67 +1,136 @@
-mod config;
-
-use crate::install_host::{InstallHost, supported_host_ids};
-use config::{remove_mcp_config, write_mcp_config};
-
 use std::path::PathBuf;
-use std::process::Command;
 
-use anyhow::{Context, Result, bail};
-
-use crate::types::AgentKind;
+use anyhow::{Context as _, Result, bail};
+use mcpup::{
+    Catalog, Context, DetectOptions, HostSelector, HostState, InstallOptions, Outcome,
+    PromptPolicy, Server, detect_hosts, install_server, uninstall_server,
+};
 
 const SERVER_NAME: &str = "confer";
 const DEFAULT_BIN: &str = "confer";
 const SERVER_ARG: &str = "mcp";
+
+pub(crate) fn install(agents: &[String], dry_run: bool, bin: Option<PathBuf>) -> Result<()> {
+    let bin = resolve_bin(bin)?;
+    run_hosts(agents, dry_run, HostAction::Install { bin })
+}
+
+pub(crate) fn uninstall(agents: &[String], dry_run: bool) -> Result<()> {
+    run_hosts(agents, dry_run, HostAction::Uninstall)
+}
 
 enum HostAction {
     Install { bin: String },
     Uninstall,
 }
 
-enum HostCommandOutcome {
-    Applied,
-    AlreadyExists,
-}
-
-pub(crate) fn install(agents: &[String], dry_run: bool, bin: Option<PathBuf>) -> Result<()> {
-    run_hosts(
-        resolve_hosts(agents)?,
-        agents,
-        dry_run,
-        HostAction::Install {
-            bin: resolve_bin(bin)?,
-        },
-    )
-}
-
-pub(crate) fn uninstall(agents: &[String], dry_run: bool) -> Result<()> {
-    run_hosts(
-        resolve_hosts(agents)?,
-        agents,
-        dry_run,
-        HostAction::Uninstall,
-    )
-}
-
-fn resolve_hosts(agents: &[String]) -> Result<Vec<InstallHost>> {
-    if agents.is_empty() || agents.iter().any(|agent| agent.trim() == "*") {
-        return Ok(InstallHost::all());
-    }
-    let mut hosts = Vec::new();
-    for agent in agents {
-        let host = InstallHost::parse(agent).with_context(|| {
-            format!(
-                "unknown MCP host '{}'; supported hosts: {}",
-                agent.trim(),
-                supported_host_ids()
-            )
-        })?;
-        if !hosts.contains(&host) {
-            hosts.push(host);
+fn run_hosts(agents: &[String], dry_run: bool, action: HostAction) -> Result<()> {
+    let catalog = Catalog::load().context("failed to load the mcpup host catalog")?;
+    let ctx = Context::from_process().context("failed to read the process environment")?;
+    let hosts = resolve_hosts(&catalog, agents)?;
+    let server = match &action {
+        HostAction::Install { bin } => {
+            Server::new(SERVER_NAME, bin.clone()).with_args(vec![SERVER_ARG.into()])
+        }
+        HostAction::Uninstall => Server::new(SERVER_NAME, DEFAULT_BIN),
+    };
+    let options = match &action {
+        HostAction::Install { .. } => InstallOptions::new(server, hosts).with_dry_run(dry_run),
+        HostAction::Uninstall => InstallOptions::new(server, hosts)
+            .with_dry_run(dry_run)
+            .with_prompt(PromptPolicy::Never),
+    };
+    let report = match &action {
+        HostAction::Install { .. } => install_server(&catalog, &ctx, &options),
+        HostAction::Uninstall => uninstall_server(&catalog, &ctx, &options),
+    }?;
+    let discover = agents.is_empty() || agents.iter().any(|agent| agent.trim() == "*");
+    if discover {
+        let detections = detect_hosts(
+            &catalog,
+            &ctx,
+            &DetectOptions {
+                server_name: SERVER_NAME.into(),
+                hosts: HostSelector::Auto,
+            },
+        )?;
+        let detected: std::collections::BTreeSet<_> = detections
+            .into_iter()
+            .filter(|detection| detection.state != HostState::Missing)
+            .map(|detection| detection.host)
+            .collect();
+        for host in &catalog.hosts {
+            if !detected.contains(&host.id) {
+                eprintln!("skipped {}: executable is not on PATH", host.id);
+            }
         }
     }
-    Ok(hosts)
+    let mut changed = 0usize;
+    let mut errors = Vec::new();
+    for outcome in &report.results {
+        match outcome.outcome {
+            Outcome::Error => errors.push(format!(
+                "{}: {}",
+                outcome.host,
+                outcome.message.as_deref().unwrap_or("failed")
+            )),
+            Outcome::Canceled => {}
+            _ => changed += 1,
+        }
+    }
+    for message in &report.messages {
+        if message.starts_with("error ") {
+            eprintln!("{message}");
+        } else {
+            println!("{message}");
+        }
+    }
+    if changed == 0 && errors.is_empty() && report.results.is_empty() {
+        bail!(
+            "no supported MCP hosts found on PATH ({})",
+            crate::install_host::supported_host_ids()
+        );
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        let detail = errors.join("; ");
+        if changed == 0 {
+            bail!("failed to update Confer MCP: {detail}");
+        }
+        bail!("updated some hosts, but failed: {detail}")
+    }
+}
+
+fn resolve_hosts(catalog: &Catalog, agents: &[String]) -> Result<HostSelector> {
+    if agents.is_empty() || agents.iter().any(|agent| agent.trim() == "*") {
+        return Ok(HostSelector::Auto);
+    }
+    let mut names = Vec::new();
+    for agent in agents {
+        let name = normalize_host(agent)?;
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    catalog.resolve_selection(&names)?;
+    Ok(HostSelector::Explicit(names))
+}
+
+fn normalize_host(agent: &str) -> Result<String> {
+    let trimmed = agent.trim().to_ascii_lowercase();
+    let candidate = crate::install_host::InstallHost::parse(agent)
+        .map(|host| host.id().to_string())
+        .unwrap_or_else(|| trimmed.clone());
+    let catalog = Catalog::load().context("failed to load the mcpup host catalog")?;
+    if let Some(host) = catalog.host_by_name(&candidate) {
+        return Ok(host.id.clone());
+    }
+    bail!(
+        "unknown MCP host '{}'; supported hosts: {}",
+        trimmed,
+        crate::install_host::supported_host_ids()
+    );
 }
 
 fn resolve_bin(bin: Option<PathBuf>) -> Result<String> {
@@ -87,414 +156,83 @@ fn resolve_bin(bin: Option<PathBuf>) -> Result<String> {
     Ok(path.to_string_lossy().into_owned())
 }
 
-fn add_args(host: InstallHost, bin: &str) -> Option<Vec<&str>> {
-    let InstallHost::Agent(host) = host else {
-        return None;
-    };
-    let mut args = match host {
-        AgentKind::Claude | AgentKind::Grok | AgentKind::Devin => {
-            vec!["mcp", "add", "--scope", "user", SERVER_NAME, "--"]
-        }
-        AgentKind::Codex | AgentKind::Copilot => vec!["mcp", "add", SERVER_NAME, "--"],
-        AgentKind::Agy => vec!["mcp", "add", SERVER_NAME],
-        AgentKind::Cursor
-        | AgentKind::Kimi
-        | AgentKind::Opencode
-        | AgentKind::Rx
-        | AgentKind::Pi => return None,
-    };
-    args.extend([bin, SERVER_ARG]);
-    Some(args)
-}
-
-fn remove_args(host: InstallHost) -> Option<Vec<&'static str>> {
-    let InstallHost::Agent(host) = host else {
-        return None;
-    };
-    Some(match host {
-        AgentKind::Claude => vec!["mcp", "remove", SERVER_NAME, "--scope", "user"],
-        AgentKind::Grok | AgentKind::Devin => {
-            vec!["mcp", "remove", "--scope", "user", SERVER_NAME]
-        }
-        AgentKind::Codex | AgentKind::Agy | AgentKind::Copilot => {
-            vec!["mcp", "remove", SERVER_NAME]
-        }
-        AgentKind::Cursor
-        | AgentKind::Kimi
-        | AgentKind::Opencode
-        | AgentKind::Rx
-        | AgentKind::Pi => return None,
-    })
-}
-
-fn run_hosts(
-    hosts: Vec<InstallHost>,
-    agents: &[String],
-    dry_run: bool,
-    action: HostAction,
-) -> Result<()> {
-    let discover = agents.is_empty() || agents.iter().any(|agent| agent.trim() == "*");
-    let mut changed = 0usize;
-    let mut errors = Vec::new();
-    for host in hosts {
-        let program = host.program();
-        if program.is_none() && (discover || !uses_config_file(host)) {
-            eprintln!("skipped {}: executable is not on PATH", host.id());
-            continue;
-        }
-        match apply_host(host, program.as_deref(), dry_run, &action) {
-            Ok(()) => changed += 1,
-            Err(error) => errors.push(error),
-        }
-    }
-    if changed == 0 && errors.is_empty() {
-        bail!(
-            "no supported MCP hosts found on PATH ({})",
-            supported_host_ids()
-        );
-    }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        let detail = errors
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>()
-            .join("; ");
-        if changed == 0 {
-            bail!("failed to update Confer MCP: {detail}");
-        }
-        bail!("updated some hosts, but failed: {detail}")
-    }
-}
-
-fn apply_host(
-    host: InstallHost,
-    program: Option<&str>,
-    dry_run: bool,
-    action: &HostAction,
-) -> Result<()> {
-    let removing = matches!(action, HostAction::Uninstall);
-    let args = match action {
-        HostAction::Install { bin } => add_args(host, bin),
-        HostAction::Uninstall => remove_args(host),
-    };
-    if let Some(args) = args {
-        let program = program.context("MCP host executable is not on PATH")?;
-        if matches!(
-            run_host_command(program, &args, dry_run, removing)?,
-            HostCommandOutcome::AlreadyExists
-        ) {
-            run_host_command(
-                program,
-                &remove_args(host).context("missing native MCP remove command")?,
-                false,
-                true,
-            )?;
-            if matches!(
-                run_host_command(program, &args, false, false)?,
-                HostCommandOutcome::AlreadyExists
-            ) {
-                bail!(
-                    "{} MCP registration still exists after replacement",
-                    host.id()
-                );
-            }
-        }
-    } else {
-        let path = host.config_path()?;
-        if dry_run {
-            println!(
-                "{} {} ({SERVER_NAME})",
-                if removing { "remove" } else { "write" },
-                path.display()
-            );
-        } else {
-            match action {
-                HostAction::Install { bin } => write_mcp_config(host, &path, bin)?,
-                HostAction::Uninstall => remove_mcp_config(host, &path)?,
-            }
-            println!(
-                "{} {}",
-                if removing { "uninstalled" } else { "installed" },
-                host.id()
-            );
-        }
-    }
-    Ok(())
-}
-
-fn run_host_command(
-    program: &str,
-    args: &[&str],
-    dry_run: bool,
-    removing: bool,
-) -> Result<HostCommandOutcome> {
-    if dry_run {
-        println!("{}", display_command(program, args));
-        return Ok(HostCommandOutcome::Applied);
-    }
-    let output = Command::new(program)
-        .args(args)
-        .output()
-        .with_context(|| format!("failed to run {program}"))?;
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let combined = format!("{stdout}\n{stderr}");
-    if !removing && looks_like_already_exists(&combined) {
-        return Ok(HostCommandOutcome::AlreadyExists);
-    }
-    if output.status.success()
-        || (removing
-            && combined.to_ascii_lowercase().contains(SERVER_NAME)
-            && looks_like_not_found(&combined))
-    {
-        println!(
-            "{} {}",
-            if removing { "uninstalled" } else { "installed" },
-            program
-        );
-        return Ok(HostCommandOutcome::Applied);
-    }
-    let detail = if stderr.trim().is_empty() {
-        stdout.trim()
-    } else {
-        stderr.trim()
-    };
-    bail!("{}: {}", display_command(program, args), detail)
-}
-
-fn uses_config_file(host: InstallHost) -> bool {
-    add_args(host, DEFAULT_BIN).is_none()
-}
-
 pub(crate) fn host_help() -> String {
     format!(
         "Target host: {}. Repeat for multiple hosts. Use '*' for all installed CLIs.",
-        supported_host_ids()
+        crate::install_host::supported_host_ids()
     )
-}
-
-fn display_command(program: &str, args: &[&str]) -> String {
-    std::iter::once(program)
-        .chain(args.iter().copied())
-        .map(quote_arg)
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-fn quote_arg(value: &str) -> String {
-    if value
-        .bytes()
-        .any(|byte| byte.is_ascii_whitespace() || byte == b'\'')
-    {
-        format!("'{}'", value.replace('\'', "'\\''"))
-    } else {
-        value.into()
-    }
-}
-
-fn looks_like_not_found(value: &str) -> bool {
-    let value = value.to_ascii_lowercase();
-    [
-        "not found",
-        "does not exist",
-        "not registered",
-        "not configured",
-        "no mcp server",
-    ]
-    .iter()
-    .any(|needle| value.contains(needle))
-}
-
-fn looks_like_already_exists(value: &str) -> bool {
-    let value = value.to_ascii_lowercase();
-    value.contains("already exists") || value.contains("already configured")
 }
 
 #[cfg(test)]
 mod tests {
-    use super::config::read_mcp_config;
-    use super::{InstallHost, add_args, remove_args, uses_config_file};
-    use crate::types::AgentKind;
+    use super::*;
 
     #[test]
-    fn native_commands_match_host_contracts() {
-        for (host, add, remove) in [
-            (
-                AgentKind::Claude,
-                "mcp add --scope user confer -- confer mcp",
-                "mcp remove confer --scope user",
-            ),
-            (
-                AgentKind::Grok,
-                "mcp add --scope user confer -- confer mcp",
-                "mcp remove --scope user confer",
-            ),
-            (
-                AgentKind::Codex,
-                "mcp add confer -- confer mcp",
-                "mcp remove confer",
-            ),
-            (
-                AgentKind::Copilot,
-                "mcp add confer -- confer mcp",
-                "mcp remove confer",
-            ),
-            (
-                AgentKind::Agy,
-                "mcp add confer confer mcp",
-                "mcp remove confer",
-            ),
-            (
-                AgentKind::Devin,
-                "mcp add --scope user confer -- confer mcp",
-                "mcp remove --scope user confer",
-            ),
+    fn aliases_resolve_to_mcpup_host_ids() {
+        for (input, expected) in [
+            ("claude-code", "claude"),
+            ("antigravity", "agy"),
+            ("gemini", "agy"),
+            ("kimi-code", "kimi"),
+            ("copilot-cli", "copilot"),
+            ("devin-cli", "devin"),
+            ("cursor-agent", "cursor-agent"),
+            ("cursor", "cursor-agent"),
+            ("qwen-code", "qwen"),
+            ("factory-droid", "droid"),
+            ("kiro-cli", "kiro"),
+            ("rx", "rx"),
+            ("rxa", "rx"),
+            ("opencode", "opencode"),
+            ("pi", "pi"),
         ] {
             assert_eq!(
-                add_args(InstallHost::Agent(host), "confer").unwrap(),
-                add.split_whitespace().collect::<Vec<_>>()
+                normalize_host(input).unwrap().as_str(),
+                expected,
+                "alias {input}"
             );
-            assert_eq!(
-                remove_args(InstallHost::Agent(host)).unwrap(),
-                remove.split_whitespace().collect::<Vec<_>>()
-            );
-            assert!(!uses_config_file(InstallHost::Agent(host)));
-        }
-        for host in [
-            AgentKind::Cursor,
-            AgentKind::Kimi,
-            AgentKind::Opencode,
-            AgentKind::Rx,
-        ] {
-            assert!(add_args(InstallHost::Agent(host), "confer").is_none());
-            assert!(remove_args(InstallHost::Agent(host)).is_none());
-            assert!(uses_config_file(InstallHost::Agent(host)));
         }
     }
 
-    #[cfg(unix)]
     #[test]
-    fn cursor_registration_without_cli_requires_explicit_selection() {
-        if std::env::var_os("CONFER_TEST_CURSOR_REGISTRATION").is_none() {
-            let dir = tempfile::Builder::new()
-                .prefix("confer-registration-test-")
-                .tempdir()
-                .unwrap();
-            let output = std::process::Command::new(std::env::current_exe().unwrap())
-                .args([
-                    "--exact",
-                    "mcp_host::tests::cursor_registration_without_cli_requires_explicit_selection",
-                    "--nocapture",
-                ])
-                .env_clear()
-                .env("CONFER_TEST_CURSOR_REGISTRATION", dir.path())
-                .env("TMPDIR", dir.path().parent().unwrap())
-                .env("HOME", dir.path())
-                .env("PATH", dir.path())
-                .current_dir(dir.path())
-                .output()
-                .unwrap();
-            assert!(
-                output.status.success(),
-                "{}\n{}",
-                String::from_utf8_lossy(&output.stdout),
-                String::from_utf8_lossy(&output.stderr)
-            );
-            assert!(dir.path().join(".cursor/mcp.json").is_file());
-            return;
-        }
+    fn unknown_host_fails_with_supported_list() {
+        let error = normalize_host("not-a-host").unwrap_err().to_string();
+        assert!(error.contains("unknown MCP host 'not-a-host'"), "{error}");
+        assert!(error.contains("claude"), "{error}");
+    }
 
-        let isolated =
-            std::path::PathBuf::from(std::env::var_os("CONFER_TEST_CURSOR_REGISTRATION").unwrap());
-        assert!(isolated.is_absolute());
-        assert_eq!(std::env::var_os("PATH").unwrap(), isolated.as_os_str());
-        let isolated = isolated.canonicalize().unwrap();
+    #[test]
+    fn bin_resolution_rejects_missing_files_and_empty_values() {
+        assert_eq!(resolve_bin(None).unwrap(), "confer");
+        assert!(resolve_bin(Some(PathBuf::new())).is_err());
+        assert!(resolve_bin(Some("./missing-confer".into())).is_err());
         assert_eq!(
-            isolated.parent().unwrap(),
-            std::env::temp_dir().canonicalize().unwrap()
+            resolve_bin(Some("confer-bin".into())).unwrap(),
+            "confer-bin"
         );
+        assert_eq!(resolve_bin(Some("/bin/sh".into())).unwrap(), "/bin/sh");
+    }
+
+    #[test]
+    fn cli_host_registration_uses_native_command_shape() {
+        let catalog = Catalog::load().unwrap();
+        let claude = catalog.host_by_name("claude").unwrap();
+        assert!(claude.cli.is_some());
+        let add = &claude.cli.as_ref().unwrap().add;
         assert!(
-            isolated
-                .file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("confer-registration-test-")
+            add.contains(&"{name}".to_string())
+                && add.contains(&"--".to_string())
+                && add.first().is_some_and(|part| part == "mcp"),
+            "claude add template: {add:?}"
         );
-        assert_eq!(dirs::home_dir().unwrap().canonicalize().unwrap(), isolated);
-        assert_eq!(
-            std::env::current_dir().unwrap().canonicalize().unwrap(),
-            isolated
-        );
-        let path = InstallHost::Agent(AgentKind::Cursor).config_path().unwrap();
-        let kimi_path = InstallHost::Agent(AgentKind::Kimi).config_path().unwrap();
-        assert_eq!(
-            kimi_path,
-            dirs::home_dir()
-                .unwrap()
-                .join(".kimi-code")
-                .join("mcp.json")
-        );
-        let custom = isolated.join("custom-kimi-home");
-        unsafe {
-            std::env::set_var("KIMI_CODE_HOME", &custom);
-        }
-        assert_eq!(
-            InstallHost::Agent(AgentKind::Kimi).config_path().unwrap(),
-            custom.join("mcp.json")
-        );
-        unsafe {
-            std::env::set_var("KIMI_CODE_HOME", "relative-kimi-home");
-        }
-        assert_eq!(
-            InstallHost::Agent(AgentKind::Kimi).config_path().unwrap(),
-            isolated.join("relative-kimi-home").join("mcp.json")
-        );
-        unsafe {
-            std::env::remove_var("KIMI_CODE_HOME");
-        }
-        let agents = ["cursor".into()];
-        for dry_run in [true, false] {
-            for selection in [vec![], vec!["*".into()], vec!["cursor".into(), "*".into()]] {
-                assert!(super::install(&selection, dry_run, None).is_err());
-                assert!(super::uninstall(&selection, dry_run).is_err());
-                assert!(!path.exists());
-                assert!(!kimi_path.exists());
-            }
-            for host in AgentKind::ALL {
-                if !uses_config_file(InstallHost::Agent(host)) {
-                    assert!(super::install(&[host.id().into()], dry_run, None).is_err());
-                    assert!(super::uninstall(&[host.id().into()], dry_run).is_err());
-                }
-            }
-            assert!(super::install(&agents, dry_run, Some(path.clone())).is_err());
-            assert!(!path.exists());
-            assert!(!kimi_path.exists());
-        }
+    }
 
-        for (host, path) in [(AgentKind::Cursor, path), (AgentKind::Kimi, kimi_path)] {
-            let agents = [host.id().into()];
-            super::install(&agents, true, None).unwrap();
-            super::uninstall(&agents, true).unwrap();
-            super::uninstall(&agents, false).unwrap();
-            assert!(!path.exists());
-            super::install(&agents, false, None).unwrap();
-            assert_eq!(
-                read_mcp_config(&path).unwrap()["mcpServers"]["confer"]["command"],
-                "confer"
-            );
-            let installed = std::fs::read(&path).unwrap();
-            super::install(&agents, true, Some("other-bin".into())).unwrap();
-            super::uninstall(&agents, true).unwrap();
-            assert_eq!(std::fs::read(&path).unwrap(), installed);
-            super::uninstall(&agents, false).unwrap();
-            assert!(
-                read_mcp_config(&path).unwrap()["mcpServers"]
-                    .get("confer")
-                    .is_none()
-            );
-            assert!(!crate::adapters::check_readiness(host).locally_ready);
-        }
+    #[test]
+    fn config_host_without_cli_registers_directly() {
+        let catalog = Catalog::load().unwrap();
+        let cursor = catalog.host_by_name("cursor-agent").unwrap();
+        assert!(cursor.cli.is_none());
+        assert!(cursor.writable_source().is_some());
+        assert_eq!(normalize_host("cursor").unwrap(), "cursor-agent");
     }
 }
