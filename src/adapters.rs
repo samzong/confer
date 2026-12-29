@@ -60,6 +60,12 @@ fn native_command(executable: &Path, workspace: &Path) -> Command {
         .current_dir(workspace)
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE");
+    if executable.ends_with("codex")
+        && let Some(dir) = std::env::var_os("CODEX_HOME").filter(|dir| !dir.is_empty())
+        && let Ok(home) = readiness::resolve_agent_home(Some(dir), dirs::home_dir(), ".codex")
+    {
+        command.env("CODEX_HOME", home);
+    }
     command
 }
 

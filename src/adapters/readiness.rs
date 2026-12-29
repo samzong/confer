@@ -196,11 +196,10 @@ pub(super) fn resolve_agent_home(
     let Some(dir) = override_dir.filter(|dir| !dir.is_empty()) else {
         return Ok(home?.join(default));
     };
-    if dir == "~" {
-        return home;
+    let path = PathBuf::from(dir);
+    match path.strip_prefix("~") {
+        Ok(relative) if relative.as_os_str().is_empty() => home,
+        Ok(relative) => Ok(home?.join(relative)),
+        Err(_) => Ok(std::path::absolute(path)?),
     }
-    if let Some(relative) = dir.to_str().and_then(|dir| dir.strip_prefix("~/")) {
-        return Ok(home?.join(relative));
-    }
-    Ok(std::path::absolute(dir)?)
 }
