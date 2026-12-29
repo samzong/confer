@@ -59,4 +59,4 @@ pre-release-hook = ["scripts/regenerate-changelog", "{{version}}"]
 
 # Remove after the next kitup crates.io release (lathe-cli/kitup#41).
 [patch.crates-io]
-kitup = { git = "https://github.com/lathe-cli/kitup.git", branch = "main" }
+kitup = { git = "https://github.com/lathe-cli/kitup.git", rev = "3cdf8974e49d8b15ce6709779778dd5da73cc4d4" }

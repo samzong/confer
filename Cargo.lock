@@ -1131,7 +1131,7 @@ dependencies = [
 [[package]]
 name = "kitup"
 version = "0.1.4"
-source = "git+https://github.com/lathe-cli/kitup.git?branch=main#3cdf8974e49d8b15ce6709779778dd5da73cc4d4"
+source = "git+https://github.com/lathe-cli/kitup.git?rev=3cdf8974e49d8b15ce6709779778dd5da73cc4d4#3cdf8974e49d8b15ce6709779778dd5da73cc4d4"
 dependencies = [
  "serde",
  "serde_json",

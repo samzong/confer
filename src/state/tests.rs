@@ -143,6 +143,8 @@ fn workspace_normalization_ignores_inherited_git_location() {
             "--nocapture",
         ])
         .env("CONFER_TEST_WORKSPACE", workspace.canonicalize().unwrap())
+        .env("GIT_COMMON_DIR", other.join("missing"))
+        .env("GIT_CEILING_DIRECTORIES", workspace.canonicalize().unwrap())
         .env("GIT_DIR", other.join(".git"))
         .env("GIT_WORK_TREE", &other)
         .current_dir(&other)
@@ -153,6 +155,19 @@ fn workspace_normalization_ignores_inherited_git_location() {
         "{}\n{}",
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn workspace_preserves_trailing_spaces_in_git_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = dir.path().join("repo ");
+    crate::test_support::git_init(&workspace);
+    let nested = workspace.join("src");
+    std::fs::create_dir(&nested).unwrap();
+    assert_eq!(
+        normalize_workspace(&nested).unwrap(),
+        workspace.canonicalize().unwrap()
     );
 }
 

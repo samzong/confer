@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::fs::{self, File, TryLockError};
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
@@ -20,7 +20,7 @@ pub(crate) struct RunningSeat {
 }
 
 pub(crate) struct Instance {
-    directory: tempfile::TempDir,
+    directory: PathBuf,
     state: Mutex<PublishedState>,
 }
 
@@ -34,19 +34,69 @@ pub(crate) struct Activity {
     delivery: String,
 }
 
+fn published_pid(entry: &fs::DirEntry) -> Option<u32> {
+    if !entry.file_type().ok()?.is_dir() {
+        return None;
+    }
+    let name = entry.file_name();
+    let (pid, suffix) = name.to_str()?.split_once('-')?;
+    if suffix.is_empty() || !suffix.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+        return None;
+    }
+    pid.parse().ok()
+}
+
+fn sweep_inactive(root: &Path) {
+    let Ok(entries) = fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.take(128).flatten() {
+        if published_pid(&entry).is_none() {
+            continue;
+        }
+        let Ok(lease) = File::open(entry.path().join("lease")) else {
+            continue;
+        };
+        if lease.try_lock().is_ok() {
+            let _ = fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+fn stage_instance(root: &Path) -> Result<(tempfile::TempDir, File)> {
+    let staging = tempfile::Builder::new()
+        .permissions(fs::Permissions::from_mode(0o700))
+        .prefix(&format!(".staging-{}-", std::process::id()))
+        .tempdir_in(root)?;
+    let lease = File::create(staging.path().join("lease"))?;
+    lease.lock()?;
+    write_snapshot(
+        &staging.path().join("seats.json"),
+        &Vec::<RunningSeat>::new(),
+    )?;
+    Ok((staging, lease))
+}
+
+impl Drop for Instance {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
 impl Instance {
     pub(crate) fn register(root: &Path) -> Result<Arc<Self>> {
         fs::create_dir_all(root)?;
-        let directory = tempfile::Builder::new()
-            .permissions(fs::Permissions::from_mode(0o700))
-            .prefix(&format!("{}-", std::process::id()))
-            .tempdir_in(root)?;
-        let lease = File::create(directory.path().join("lease"))?;
-        lease.lock()?;
-        write_snapshot(
-            &directory.path().join("seats.json"),
-            &Vec::<RunningSeat>::new(),
-        )?;
+        sweep_inactive(root);
+        let (staging, lease) = stage_instance(root)?;
+        let name = staging
+            .path()
+            .file_name()
+            .and_then(|name| name.to_str())
+            .and_then(|name| name.strip_prefix(".staging-"))
+            .expect("instance directory name");
+        let directory = root.join(name);
+        fs::rename(staging.path(), &directory)?;
+        let _ = staging.keep();
         Ok(Arc::new(Self {
             directory,
             state: Mutex::new(PublishedState {
@@ -84,11 +134,13 @@ impl Instance {
     fn publish(&self, state: &mut PublishedState) {
         if state.lease.is_some()
             && let Err(error) = write_snapshot(
-                &self.directory.path().join("seats.json"),
+                &self.directory.join("seats.json"),
                 &state.seats.values().collect::<Vec<_>>(),
             )
         {
-            state.lease.take();
+            if let Some(lease) = state.lease.take() {
+                let _ = lease.unlock();
+            }
             eprintln!("Confer running state unavailable: {error:#}");
         }
     }
@@ -115,20 +167,19 @@ pub(crate) fn live_seats(root: &Path) -> HashMap<u32, Option<Vec<RunningSeat>>> 
         return live;
     };
     for entry in entries.flatten() {
-        let Some(pid) = entry
-            .file_name()
-            .to_str()
-            .and_then(|name| name.split_once('-'))
-            .and_then(|(pid, _)| pid.parse().ok())
-        else {
+        let Some(pid) = published_pid(&entry) else {
             continue;
         };
         let Ok(lease) = File::open(entry.path().join("lease")) else {
             continue;
         };
-        let held = matches!(lease.try_lock_shared(), Err(TryLockError::WouldBlock));
-        if !held {
-            continue;
+        match lease.try_lock_shared() {
+            Ok(()) => {
+                let _ = lease.unlock();
+                continue;
+            }
+            Err(TryLockError::WouldBlock) => {}
+            Err(TryLockError::Error(_)) => continue,
         }
         let seats = fs::read(entry.path().join("seats.json"))
             .ok()
@@ -178,13 +229,47 @@ mod tests {
     }
 
     #[test]
+    fn registration_removes_only_unlocked_instances() {
+        let root = tempfile::tempdir().unwrap();
+        let dead = Instance::register(root.path()).unwrap();
+        let live = Instance::register(root.path()).unwrap();
+        let lease = dead.state.lock().unwrap().lease.take().unwrap();
+        lease.unlock().unwrap();
+        drop(lease);
+        assert!(live_seats(root.path()).contains_key(&std::process::id()));
+        assert!(dead.directory.exists());
+
+        let next = Instance::register(root.path()).unwrap();
+        assert!(!dead.directory.exists());
+        assert!(live.directory.join("seats.json").is_file());
+        assert!(next.directory.join("seats.json").is_file());
+    }
+
+    #[test]
+    fn staging_is_hidden_and_registration_publishes_a_locked_snapshot() {
+        let root = tempfile::tempdir().unwrap();
+        let (staging, lease) = stage_instance(root.path()).unwrap();
+        assert!(live_seats(root.path()).is_empty());
+        drop(lease);
+        let instance = Instance::register(root.path()).unwrap();
+        assert!(staging.path().join("lease").exists());
+        let published = File::open(instance.directory.join("lease")).unwrap();
+        assert!(matches!(
+            published.try_lock(),
+            Err(TryLockError::WouldBlock)
+        ));
+        let seats = live_seats(root.path());
+        assert!(seats[&std::process::id()].as_ref().unwrap().is_empty());
+    }
+
+    #[test]
     fn failed_publication_invalidates_previous_running_state() {
         let root = tempfile::tempdir().unwrap();
         let instance = Instance::register(root.path()).unwrap();
         let room = room("review", "/project");
         let seat = seat("seat", "reviewer", AgentKind::Claude);
         let activity = instance.start("first", &room, &seat);
-        let snapshot = instance.directory.path().join("seats.json");
+        let snapshot = instance.directory.join("seats.json");
         fs::remove_file(&snapshot).unwrap();
         fs::create_dir(&snapshot).unwrap();
         drop(activity);
