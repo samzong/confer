@@ -281,3 +281,17 @@ fn dual_mode_nested_inputs_succeed_and_corrupted_values_return_circuit_breaker_e
         );
     }
 }
+
+#[test]
+fn seat_inputs_accept_resolved_models_and_reject_unknown_fields() {
+    use serde_json::json;
+
+    let selected = json!({"agent": "codex", "model": "gpt-5.4", "reasoning_effort": "high"});
+    let mut add = json!({"workspace": "/tmp/ws", "room_id": "room", "seat": selected});
+    let parsed: AddSeatArgs = serde_json::from_value(add.clone()).unwrap();
+    assert_eq!(parsed.seat.reasoning_effort.as_deref(), Some("high"));
+    add["seat"]["instruction"] = json!("review");
+    assert!(serde_json::from_value::<AddSeatArgs>(add.clone()).is_err());
+    add["seat"] = json!(add["seat"].to_string());
+    assert!(serde_json::from_value::<AddSeatArgs>(add).is_err());
+}

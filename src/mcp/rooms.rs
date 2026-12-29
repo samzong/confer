@@ -55,20 +55,6 @@ impl ConferMcp {
         let workspace = canonical_workspace(&args.workspace)?;
         let workspace_text = workspace.to_string_lossy().into_owned();
         let readiness = adapters::readiness();
-        let room = self.store.room_for_workspace(&args.room_id, &workspace)?;
-        let names = room
-            .seats
-            .iter()
-            .map(|seat| seat.name.clone())
-            .collect::<HashSet<_>>();
-        let mut seats = select_seats(
-            vec![args.seat],
-            1,
-            room.host.agent.as_deref(),
-            &readiness,
-            names,
-        )?;
-        let seat = seats.pop().context("seat selection returned no seat")?;
         let room = self.store.mutate(|state| {
             let room = state
                 .rooms
@@ -77,10 +63,18 @@ impl ConferMcp {
                 .with_context(|| {
                     format!("room '{}' was not found in this workspace", args.room_id)
                 })?;
-            if room.seats.iter().any(|existing| existing.name == seat.name) {
-                bail!("duplicate seat name '{}'", seat.name);
-            }
-            room.seats.push(seat);
+            let addresses = room
+                .seats
+                .iter()
+                .flat_map(|seat| [seat.id.clone(), seat.name.clone()])
+                .collect();
+            room.seats.extend(select_seats(
+                vec![args.seat],
+                1,
+                room.host.agent.as_deref(),
+                &readiness,
+                addresses,
+            )?);
             room.updated_at = timestamp();
             Ok(room.clone())
         })?;
@@ -94,15 +88,23 @@ impl ConferMcp {
         let workspace = canonical_workspace(&args.workspace)?;
         let workspace_text = workspace.to_string_lossy().into_owned();
         let room = self.store.room_for_workspace(&args.room_id, &workspace)?;
-        let seat = room
+        let mut matches = room
             .seats
             .iter()
-            .find(|seat| seat.id == args.seat || seat.name == args.seat)
+            .filter(|seat| seat.id == args.seat || seat.name == args.seat);
+        let seat = matches
+            .next()
             .with_context(|| format!("unknown seat '{}' in room '{}'", args.seat, room.id))?;
+        if matches.next().is_some() {
+            bail!(
+                "ambiguous seat '{}'. Use a unique seat ID or name.",
+                args.seat
+            );
+        }
         if seat.status == SeatStatus::Retired {
             bail!("seat '{}' is already retired", seat.name);
         }
-        let _session_guard = self.store.try_acquire_seat_lease(&room.id, &seat.id)?;
+        let session_guard = self.store.try_acquire_seat_lease(&room.id, &seat.id)?;
         let seat_id = seat.id.clone();
         let room = self.store.mutate(|state| {
             let room = state
@@ -135,6 +137,7 @@ impl ConferMcp {
                 seat.name
             );
         }
+        drop(session_guard);
         Ok(RoomOutput {
             room: room_view(&room, &self.store),
             priority_seat_id: Some(seat_id),
@@ -175,7 +178,7 @@ fn select_seats(
     count: usize,
     host_agent: Option<&str>,
     readiness: &[Readiness],
-    mut names: HashSet<String>,
+    mut addresses: HashSet<String>,
 ) -> Result<Vec<SeatRecord>> {
     let mut preferred = readiness
         .iter()
@@ -226,28 +229,33 @@ fn select_seats(
             }
             None => preferred[index % preferred.len()],
         };
-        let mut name = spec
-            .name
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(ToString::to_string)
-            .unwrap_or_else(|| selected.id().to_string());
-        if names.contains(&name) && spec.name.is_some() {
-            bail!("duplicate seat name '{name}'");
-        }
-        if names.contains(&name) {
-            let base = name.clone();
-            let mut suffix = 2usize;
-            while names.contains(&name) {
-                name = format!("{base}-{suffix}");
-                suffix += 1;
+        let name = match trimmed(spec.name) {
+            Some(name) if name == "*" => {
+                bail!("'*' is reserved for broadcast. Choose another seat name.");
             }
+            Some(name) if addresses.contains(&name) => {
+                bail!("seat address '{name}' is already in use. Choose another name.");
+            }
+            Some(name) => name,
+            None => {
+                let base = selected.id();
+                let mut name = base.to_string();
+                let mut suffix = 2;
+                while addresses.contains(&name) {
+                    name = format!("{base}-{suffix}");
+                    suffix += 1;
+                }
+                name
+            }
+        };
+        addresses.insert(name.clone());
+        let id = uuid::Uuid::new_v4().to_string();
+        if !addresses.insert(id.clone()) {
+            bail!("generated seat ID is already in use. Retry the request.");
         }
-        names.insert(name.clone());
         adapters::validate_seat_config(selected, model.as_deref(), reasoning_effort.as_deref())?;
         seats.push(SeatRecord {
-            id: uuid::Uuid::new_v4().to_string(),
+            id,
             name,
             agent: selected,
             model,
