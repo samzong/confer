@@ -87,8 +87,10 @@ impl DeliveryTracker {
             let Some(item) = states.get_mut(delivery_id) else {
                 return false;
             };
+            let active = !item.delivery.terminal();
             update(&mut item.delivery);
-            if item.delivery.terminal() {
+            if active && item.delivery.terminal() {
+                item.seq = self.seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let room = item.delivery.room_id.clone();
                 state::evict(states, &room);
             }
@@ -110,8 +112,8 @@ impl DeliveryTracker {
     fn cancel(&self, delivery_id: &str) {
         self.update(delivery_id, |delivery| {
             if !delivery.terminal() {
-                delivery.cancel_requested = true;
                 delivery.cancellation.cancel();
+                delivery.cancel_requested = delivery.cancellation.is_cancelled();
                 if delivery.status == DeliveryStatus::Queued {
                     delivery.status = DeliveryStatus::Cancelled;
                 }
@@ -124,7 +126,7 @@ impl DeliveryTracker {
             if delivery.terminal() {
                 return;
             }
-            delivery.status = if delivery.cancellation.is_cancelled() {
+            delivery.status = if delivery.cancel_requested {
                 DeliveryStatus::Cancelled
             } else {
                 DeliveryStatus::Failed
@@ -204,11 +206,7 @@ impl DeliveryRuntime {
         }
     }
 
-    pub(super) async fn reserve_retirement(
-        &self,
-        room: &str,
-        seat: &str,
-    ) -> Result<impl Drop + '_> {
+    pub(super) async fn reserve_retirement(&self, room: &str, seat: &str) -> Result<impl Drop> {
         let mut workers = self.workers.lock().await;
         if self.deliveries.states.borrow().values().any(|item| {
             let delivery = &item.delivery;
@@ -522,7 +520,7 @@ fn finish_delivery(
     output_error: Option<String>,
     answer: Option<String>,
 ) {
-    if delivery.cancellation.is_cancelled() && delivery.status == DeliveryStatus::Running {
+    if delivery.cancel_requested && delivery.status == DeliveryStatus::Running {
         delivery.status = DeliveryStatus::Cancelled;
         delivery.answer_incomplete = answer.is_some();
         delivery.final_answer = answer;

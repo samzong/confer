@@ -115,7 +115,8 @@ impl Connection {
                     bail!("Codex question targets a different native thread");
                 }
                 self.question = Some(request["params"].clone());
-                self.cancellation.stop_for_question();
+                self.cancellation
+                    .stop(super::cancellation::StopKind::Question);
                 self.next_id += 1;
                 return self.write(json!({"id":self.next_id,"method":"turn/interrupt","params":{"threadId":request["params"]["threadId"],"turnId":request["params"]["turnId"]}})).await;
             }

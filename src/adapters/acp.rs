@@ -101,7 +101,7 @@ pub(super) async fn run_connection(
                             output.question = Some(request.params().clone());
                             session
                         };
-                        question_signal.stop_for_question();
+                        question_signal.stop(super::cancellation::StopKind::Question);
                         cx.send_notification(CancelNotification::new(session))?;
                         responder.respond(json!({"outcome":{"outcome":"cancelled"}}))
                     }

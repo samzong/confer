@@ -2,7 +2,7 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum StopKind {
+pub(super) enum StopKind {
     Question,
     CallerCancel,
 }
@@ -30,11 +30,7 @@ impl Cancellation {
         self.stop(StopKind::CallerCancel);
     }
 
-    pub(crate) fn stop_for_question(&self) {
-        self.stop(StopKind::Question);
-    }
-
-    fn stop(&self, kind: StopKind) {
+    pub(super) fn stop(&self, kind: StopKind) {
         self.0.send_if_modified(|state| {
             if state.kind == Some(StopKind::Question) && kind == StopKind::CallerCancel {
                 state.kind = Some(kind);
@@ -77,7 +73,9 @@ impl Cancellation {
     }
 
     pub(crate) fn is_cancelled(&self) -> bool {
-        self.0.borrow().kind == Some(StopKind::CallerCancel)
+        let state = self.0.borrow();
+        state.kind == Some(StopKind::CallerCancel)
+            || state.deadline.is_some_and(|end| Instant::now() >= end)
     }
 
     pub(crate) async fn cancelled(&self) {
