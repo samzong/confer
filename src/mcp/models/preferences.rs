@@ -30,12 +30,14 @@ pub(in crate::mcp) struct PreferencesArgs {
 }
 
 fn parse_order<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
-    let value = serde_json::Value::deserialize(d)?;
+    let Some(value) = Option::<serde_json::Value>::deserialize(d)? else {
+        return Ok(Vec::new());
+    };
     crate::mcp::input::parse_string_list(
         value,
         "model_preferences",
         "prefer",
-        Some("provide at least one route"),
+        None,
         "Pass agent IDs or route IDs in an array or a JSON array string.",
     )
     .map_err(serde::de::Error::custom)

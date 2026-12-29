@@ -101,7 +101,10 @@ fn account_quota(data: &Value) -> Quota {
             .filter(|w| !w.is_null())
             .map(|w| {
                 (
-                    w["usedPercent"].as_f64().map(|v| 1.0 - v / 100.0),
+                    w["usedPercent"]
+                        .as_f64()
+                        .filter(|v| v.is_finite() && *v >= 0.0)
+                        .map(|v| (1.0 - v / 100.0).max(0.0)),
                     w["resetsAt"]
                         .as_i64()
                         .and_then(|n| DateTime::from_timestamp(n, 0)),
@@ -149,7 +152,10 @@ pub(crate) async fn observe(rows: &mut [Route]) {
             for row in rows.iter_mut().filter(|r| r.agent == agent) {
                 row.quota = Some(match &quota {
                     Observation::Account(value) => value.clone(),
-                    Observation::Groups(groups) => group_quota(groups, &row.label),
+                    Observation::Groups(_) if row.quota_label_conflict => UNKNOWN,
+                    Observation::Groups(groups) => {
+                        group_quota(groups, row.quota_label.as_deref().unwrap_or(&row.label))
+                    }
                 });
             }
         }
