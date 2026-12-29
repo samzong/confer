@@ -3,9 +3,24 @@ use anyhow::{Result, bail};
 use super::Invocation;
 use crate::types::AgentKind;
 
+pub(super) fn validate_argument(name: &str, value: &str) -> Result<()> {
+    let argument = value.trim();
+    if argument.is_empty() || argument.starts_with('-') || value.contains(char::is_control) {
+        bail!("invalid {name}");
+    }
+    Ok(())
+}
+
 pub(super) fn validate_invocation(invocation: &Invocation) -> Result<()> {
     if invocation.message.trim().is_empty() {
         bail!("message must not be empty");
+    }
+    if matches!(
+        invocation.agent,
+        AgentKind::Claude | AgentKind::Agy | AgentKind::Devin | AgentKind::Codex
+    ) && let Some(id) = &invocation.native_session_id
+    {
+        validate_argument("session ID", id)?;
     }
     validate_seat_config(
         invocation.agent,
@@ -19,6 +34,9 @@ pub(crate) fn validate_seat_config(
     model: Option<&str>,
     effort: Option<&str>,
 ) -> Result<()> {
+    if let Some(model) = model {
+        validate_argument("model", model)?;
+    }
     if let Some(effort) = effort {
         let general = [
             "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra",
@@ -37,7 +55,7 @@ pub(crate) fn validate_seat_config(
             AgentKind::Opencode | AgentKind::Rx | AgentKind::Pi => None,
             AgentKind::Devin => Some("Devin reasoning_effort"),
             _ if !general.contains(&effort) => Some("reasoning_effort"),
-            AgentKind::Agy if !["low", "medium", "high"].contains(&effort) => {
+            AgentKind::Agy if matches!(effort, "minimal" | "ultra") => {
                 Some("Antigravity reasoning_effort")
             }
             AgentKind::Copilot if effort == "ultra" => Some("Copilot reasoning_effort"),
@@ -71,9 +89,7 @@ pub(super) fn cursor_config<'a>(
             let Some(parameters) = parameters.strip_suffix(']') else {
                 bail!("invalid Cursor model options");
             };
-            if base.is_empty() {
-                bail!("Cursor model must not be empty");
-            }
+            validate_argument("Cursor model", base)?;
             options.push(("model", base));
             for parameter in parameters.split(',') {
                 let Some((name, value)) = parameter.split_once('=') else {

@@ -176,7 +176,7 @@ fn seat_selection_validates_the_final_agent_configuration() {
         (AgentKind::Cursor, Some("model[effort=high]"), Some("high")),
         (AgentKind::Cursor, Some("model[effort"), None),
         (AgentKind::Claude, None, Some("invalid")),
-        (AgentKind::Agy, None, Some("xhigh")),
+        (AgentKind::Agy, None, Some("ultra")),
         (AgentKind::Kimi, None, Some("none")),
         (AgentKind::Rx, None, Some("none")),
     ] {

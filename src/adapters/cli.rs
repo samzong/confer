@@ -1,11 +1,9 @@
+use super::process;
 use super::{AdapterOutput, Invocation, error_text, validate_invocation};
 use crate::types::AgentKind;
 use anyhow::{Result, bail};
 use serde_json::Value;
-use tokio::{
-    io::{AsyncBufReadExt, BufReader},
-    process::Command,
-};
+use tokio::process::Command;
 
 #[derive(Default)]
 struct CapturedOutput {
@@ -20,8 +18,17 @@ impl CapturedOutput {
     fn ingest(&mut self, value: &Value) {
         self.saw_json = true;
         self.session = extract_session_id(value).or(self.session.take());
-        self.answer = extract_answer(value).or(self.answer.take());
-        self.error = extract_native_error(value).or(self.error.take());
+        let answer = extract_answer(value);
+        let error = extract_native_error(value);
+        if error.is_none()
+            && is_final_result(value)
+            && value.get("is_error") == Some(&Value::Bool(false))
+            && answer.as_ref().is_some_and(|text| !text.is_empty())
+        {
+            self.error = None;
+        }
+        self.answer = answer.or(self.answer.take());
+        self.error = error.or(self.error.take());
         append_streamed_text(value, &mut self.streamed);
     }
 }
@@ -35,8 +42,9 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
         Ok(process) => process,
         Err(error) => return AdapterOutput::failed(error.to_string()),
     };
-    let mut lines = BufReader::new(child.stdout.take().expect("piped stdout")).lines();
-    let mut raw_lines = Vec::new();
+    let mut lines = process::BoundedLines::take(&mut child);
+    let mut raw = String::new();
+    let mut read_error = None;
     let mut captured = CapturedOutput::default();
     let mut terminated = false;
     loop {
@@ -49,7 +57,7 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
                 terminated = true;
                 break;
             }
-            next = lines.next_line() => next,
+            next = lines.next_cli_line(&mut child, &invocation.cancellation) => next,
         };
         match next {
             Ok(Some(line)) => match serde_json::from_str::<Value>(&line) {
@@ -74,20 +82,37 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
                         invocation.cancellation.finish();
                     }
                 }
-                Err(_) => raw_lines.push(line),
+                Err(_) if !captured.saw_json => {
+                    if !raw.is_empty() {
+                        raw.push('\n');
+                    }
+                    raw.push_str(&line);
+                }
+                Err(_) => (),
             },
             Ok(None) => break,
             Err(error) => {
-                raw_lines.push(format!("stdout read failed: {error}"));
+                read_error = Some(format!("stdout read failed: {error}"));
                 break;
             }
         }
+        if raw.len() + captured.streamed.len() > process::OUTPUT_LIMIT {
+            read_error = Some("adapter output exceeded 8 MiB limit".into());
+            break;
+        }
     }
+    drop(lines);
     let status = if terminated {
         super::process::wait_after_kill(&mut child).await.map(Some)
     } else {
         tokio::select! {
-            status = child.wait() => status.map(Some),
+            status = async {
+                if read_error.is_some() {
+                    process::reap(&mut child).await
+                } else {
+                    child.wait().await.map(Some)
+                }
+            } => status,
             _ = invocation.cancellation.cancelled() => {
                 if !terminated && super::process::terminate(&mut child).await.is_err() {
                         invocation.cancellation.mark_uncertain();
@@ -96,12 +121,11 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
             }
         }
     };
-    if status.is_err() && invocation.cancellation.is_cancelled() {
+    if status.is_err() {
         invocation.cancellation.mark_uncertain();
     }
     let stderr = stderr.finish().await;
     let stderr = String::from_utf8_lossy(&stderr);
-    let raw = raw_lines.join("\n");
     if !captured.saw_json
         && let Ok(value) = serde_json::from_str::<Value>(&raw)
     {
@@ -113,6 +137,7 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
         &raw
     };
     let result = match status {
+        _ if let Some(error) = read_error => Err(error_text(&error, &stderr, "")),
         Err(error) => Err(format!(
             "failed to wait for {}: {error}",
             invocation.agent.id()
@@ -126,9 +151,6 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
         _ => captured
             .answer
             .or_else(|| (!captured.streamed.is_empty()).then_some(captured.streamed))
-            .or_else(|| {
-                (!captured.saw_json && !raw.trim().is_empty()).then(|| raw.trim().to_owned())
-            })
             .ok_or_else(|| error_text("agent returned no final answer", &stderr, detail)),
     };
     AdapterOutput::from_result(captured.session, result)
