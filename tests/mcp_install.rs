@@ -329,15 +329,18 @@ fn user_skill_overrides_resolve_existing_links_before_parent_directories() {
     let outside = tempfile::tempdir().unwrap();
     let child = outside.path().join("child");
     std::fs::create_dir(&child).unwrap();
-    std::os::unix::fs::symlink(child, home.path().join("link")).unwrap();
-    let output = run_with_env(
-        home.path(),
-        &["skill", "install", "--agent", "qoder", "--yes"],
-        &[("QODER_CONFIG_DIR", "link/../custom")],
-    );
-    assert!(!output.status.success());
-    assert!(!outside.path().join("custom").exists());
-    assert!(!home.path().join("custom").exists());
+    std::os::unix::fs::symlink(&child, home.path().join("link")).unwrap();
+    for root in ["link/custom", "link/../custom"] {
+        let output = run_with_env(
+            home.path(),
+            &["skill", "install", "--agent", "qoder", "--yes"],
+            &[("QODER_CONFIG_DIR", root)],
+        );
+        assert!(!output.status.success(), "{root}");
+        assert!(!child.join("custom").exists());
+        assert!(!outside.path().join("custom").exists());
+        assert!(!home.path().join("custom").exists());
+    }
 }
 
 #[test]
