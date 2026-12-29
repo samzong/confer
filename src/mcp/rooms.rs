@@ -84,26 +84,29 @@ impl ConferMcp {
         })
     }
 
+    pub(super) fn resolve_seat<'a>(room: &'a RoomRecord, target: &str) -> Result<&'a SeatRecord> {
+        let mut matches = room
+            .seats
+            .iter()
+            .filter(|seat| seat.id == target || seat.name == target);
+        let seat = matches
+            .next()
+            .with_context(|| format!("unknown seat '{}' in room '{}'", target, room.id))?;
+        if matches.next().is_some() {
+            bail!("ambiguous seat '{}'. Use a unique seat ID or name.", target);
+        }
+        Ok(seat)
+    }
+
     pub(super) async fn retire_seat_inner(&self, args: RetireSeatArgs) -> Result<RoomOutput> {
         let workspace = canonical_workspace(&args.workspace)?;
         let workspace_text = workspace.to_string_lossy().into_owned();
         let room = self.store.room_for_workspace(&args.room_id, &workspace)?;
-        let mut matches = room
-            .seats
-            .iter()
-            .filter(|seat| seat.id == args.seat || seat.name == args.seat);
-        let seat = matches
-            .next()
-            .with_context(|| format!("unknown seat '{}' in room '{}'", args.seat, room.id))?;
-        if matches.next().is_some() {
-            bail!(
-                "ambiguous seat '{}'. Use a unique seat ID or name.",
-                args.seat
-            );
-        }
+        let seat = Self::resolve_seat(&room, &args.seat)?;
         if seat.status == SeatStatus::Retired {
             bail!("seat '{}' is already retired", seat.name);
         }
+        let reservation = self.runtime.reserve_retirement(&room.id, &seat.id).await?;
         let session_guard = self.store.try_acquire_seat_lease(&room.id, &seat.id)?;
         let seat_id = seat.id.clone();
         let room = self.store.mutate(|state| {
@@ -126,7 +129,8 @@ impl ConferMcp {
             room.updated_at = timestamp();
             Ok(room.clone())
         })?;
-        self.runtime.stop_seat(&room.id, &seat_id).await;
+        drop(session_guard);
+        drop(reservation);
         if let Some(seat) = room.seats.iter().find(|seat| seat.id == seat_id)
             && let Some(session) = &seat.native_session_id
             && let Err(error) =
@@ -137,7 +141,6 @@ impl ConferMcp {
                 seat.name
             );
         }
-        drop(session_guard);
         Ok(RoomOutput {
             room: room_view(&room, &self.store),
             priority_seat_id: Some(seat_id),

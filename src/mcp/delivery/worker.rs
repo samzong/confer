@@ -58,7 +58,7 @@ pub(super) async fn run_seat_worker(
                 continue;
             }
         }
-        let result = match mark_seat_dispatch(&lease, &queued.delivery_id) {
+        let mut result = match mark_seat_dispatch(&lease, &queued.delivery_id) {
             Ok(()) => {
                 process_queued_delivery(&queued, &store, &deliveries, activity.as_ref()).await
             }
@@ -77,19 +77,20 @@ pub(super) async fn run_seat_worker(
         let dispatched = deliveries
             .states
             .borrow()
-            .get(&queued.delivery_id)
-            .is_some_and(|delivery| delivery.status == DeliveryStatus::Running);
-        let preserve_uncertainty = dispatched
+            .get(queued.delivery_id.as_str())
+            .is_some_and(|item| item.delivery.status == DeliveryStatus::Running);
+        let mut preserve_uncertainty = dispatched
             && (queued.cancellation.is_uncertain()
                 || (queued.cancellation.is_cancelled() && preserve_uncertainty));
+        if !preserve_uncertainty && let Err(error) = lease.set_len(0) {
+            preserve_uncertainty = true;
+            result = Err(error).context("Failed to clear the dispatch lease");
+        }
         if preserve_uncertainty {
             deliveries.update(&queued.delivery_id, |delivery| {
                 delivery.previous_delivery_uncertain = true;
                 delivery.uncertain_delivery_id = Some(queued.delivery_id.clone());
             });
-        }
-        if !preserve_uncertainty {
-            let _ = lease.set_len(0);
         }
         drop(lease);
         match result {

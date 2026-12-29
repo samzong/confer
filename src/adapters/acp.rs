@@ -101,7 +101,7 @@ pub(super) async fn run_connection(
                             output.question = Some(request.params().clone());
                             session
                         };
-                        question_signal.cancel();
+                        question_signal.stop(super::cancellation::StopKind::Question);
                         cx.send_notification(CancelNotification::new(session))?;
                         responder.respond(json!({"outcome":{"outcome":"cancelled"}}))
                     }
@@ -297,6 +297,9 @@ pub(super) async fn run_connection(
                 } else {
                     Ok(())
                 };
+                if close.is_err() && native {
+                    signal.mark_uncertain();
+                }
                 let response = response?;
                 close?;
                 if response.stop_reason != StopReason::EndTurn

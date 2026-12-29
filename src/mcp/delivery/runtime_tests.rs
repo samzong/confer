@@ -347,10 +347,8 @@ for line in sys.stdin:
     let signal = server
         .runtime
         .deliveries
-        .states
-        .borrow()
-        .get(&uncertain)
-        .unwrap()
+        .snapshots("room-1", std::slice::from_ref(&uncertain))
+        .unwrap()[0]
         .cancellation
         .clone();
     signal.mark_uncertain();
@@ -451,11 +449,14 @@ for line in sys.stdin:
         .deliveries[0]
         .delivery_id
         .clone();
+    let late = tests::delivery("late", DeliveryStatus::Running);
+    late.cancellation.finish();
+    server.runtime.deliveries.insert(late);
     tokio::time::pause();
     let cancel = server.cancel_delivery_inner(CancelDeliveryArgs {
         workspace: workspace.clone(),
         room_id: "room-1".into(),
-        delivery_ids: vec![closing.clone()],
+        delivery_ids: vec![closing.clone(), "late".into()],
     });
     tokio::pin!(cancel);
     std::future::poll_fn(|cx| {
@@ -467,6 +468,7 @@ for line in sys.stdin:
     let result = cancel.await.unwrap();
     tokio::time::resume();
     assert!(result.timed_out);
+    safety_tests::assert_clean_late_completion(&server.runtime.deliveries);
     assert_eq!(result.deliveries[0].status, DeliveryStatus::Running);
     assert!(result.deliveries[0].previous_delivery_uncertain);
     assert_eq!(
