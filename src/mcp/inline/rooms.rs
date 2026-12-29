@@ -1,8 +1,7 @@
 use serde::Serialize;
 
 use super::{
-    INLINE_MAX_BYTES, fold_text_to_json_budget, is_zero, json_escaped_str_len,
-    sanitize_terminal_text, serialized_len,
+    INLINE_MAX_BYTES, fold_text_to_json_budget, is_zero, sanitize_terminal_text, serialized_len,
 };
 use crate::mcp::api::{CreateRoomOutput, ListRoomsOutput, RoomOutput, RoomView, SeatView};
 use crate::mcp::delivery::{SendMessageOutput, SendReceipt};
@@ -51,16 +50,20 @@ fn select_seats_for_count(
 }
 
 fn trim_room_seats_with_measure<F>(
-    room: &RoomView,
+    mut room: RoomView,
     target_seat_id: Option<&str>,
     mut fits: F,
 ) -> RoomView
 where
     F: FnMut(&RoomView) -> bool,
 {
-    if fits(room) {
-        return room.clone();
+    if fits(&room) {
+        return room;
     }
+    if let Some(host) = &mut room.host_agent {
+        *host = fold_text_to_json_budget(host, 240, None).0;
+    }
+    room.name = fold_text_to_json_budget(&room.name, 1024, None).0;
     let total = room.seats.len();
     let mut low = 0usize;
     let mut high = total;
@@ -85,30 +88,15 @@ where
     if let Some(fitted) = best {
         return fitted;
     }
-    let mut minimal = room.clone();
-    minimal.seats = Vec::new();
-    minimal.omitted_seats = total;
-    if !fits(&minimal) {
-        let original_name = minimal.name.clone();
-        let mut low_budget = 0usize;
-        let mut high_budget = json_escaped_str_len(&original_name);
-        let mut best_name = String::new();
-        while low_budget <= high_budget {
-            let mid_budget = low_budget + (high_budget - low_budget) / 2;
-            let (candidate_name, _) = fold_text_to_json_budget(&original_name, mid_budget, None);
-            minimal.name = candidate_name.clone();
-            if fits(&minimal) {
-                best_name = candidate_name;
-                low_budget = mid_budget + 1;
-            } else if mid_budget == 0 {
-                break;
-            } else {
-                high_budget = mid_budget - 1;
-            }
+    room.seats.clear();
+    room.omitted_seats = total;
+    room.workspace = fold_text_to_json_budget(&room.workspace, 1024, None).0;
+    if !fits(&room) {
+        for field in [&mut room.id, &mut room.created_at, &mut room.updated_at] {
+            *field = fold_text_to_json_budget(field, 128, None).0;
         }
-        minimal.name = best_name;
     }
-    minimal
+    room
 }
 
 pub(in crate::mcp) fn render_list_rooms(
@@ -119,12 +107,9 @@ pub(in crate::mcp) fn render_list_rooms(
         return output;
     }
     let total_rooms = output.rooms.len();
-    if total_rooms == 0 {
-        return output;
-    }
 
     let scope = output.scope;
-    let workspace = output.workspace.clone();
+    let workspace = output.workspace;
     let mut kept_rooms = Vec::new();
     for (idx, room) in output.rooms.into_iter().enumerate() {
         let remaining_after_this = total_rooms - (idx + 1);
@@ -143,7 +128,7 @@ pub(in crate::mcp) fn render_list_rooms(
             continue;
         }
         if kept_rooms.is_empty() {
-            let fitted_first = trim_room_seats_with_measure(&room, None, |candidate_room| {
+            let fitted_first = trim_room_seats_with_measure(room, None, |candidate_room| {
                 let single_probe = ListRoomsOutput {
                     scope,
                     workspace: workspace.clone(),
@@ -158,12 +143,18 @@ pub(in crate::mcp) fn render_list_rooms(
     }
 
     let omitted_rooms = total_rooms - kept_rooms.len();
-    ListRoomsOutput {
+    let mut result = ListRoomsOutput {
         scope,
         workspace,
         rooms: kept_rooms,
         omitted_rooms,
+    };
+    if serialized_len(&result) > INLINE_MAX_BYTES {
+        result.workspace = None;
+        result.rooms.clear();
+        result.omitted_rooms = total_rooms;
     }
+    result
 }
 
 fn sanitize_readiness(items: Vec<Readiness>, fold_reasons: bool) -> Vec<Readiness> {
@@ -191,18 +182,27 @@ pub(in crate::mcp) fn render_create_room(
     if serialized_len(&output) <= INLINE_MAX_BYTES {
         return output;
     }
-    let readiness = sanitize_readiness(output.readiness, true);
-    let fitted_room = trim_room_seats_with_measure(&output.room, target_seat_id, |candidate| {
+    let mut readiness = sanitize_readiness(output.readiness, true);
+    if serialized_len(&readiness) > INLINE_MAX_BYTES / 2 {
+        for item in &mut readiness {
+            item.executable = None;
+        }
+    }
+    let fitted_room = trim_room_seats_with_measure(output.room, target_seat_id, |candidate| {
         let probe = CreateRoomOutput {
             room: candidate.clone(),
             readiness: readiness.clone(),
         };
         serialized_len(&probe) <= INLINE_MAX_BYTES
     });
-    CreateRoomOutput {
+    let mut result = CreateRoomOutput {
         room: fitted_room,
         readiness,
+    };
+    if serialized_len(&result) > INLINE_MAX_BYTES {
+        result.readiness.clear();
     }
+    result
 }
 
 pub(in crate::mcp) fn render_room_output(output: RoomOutput) -> RoomOutput {
@@ -210,7 +210,7 @@ pub(in crate::mcp) fn render_room_output(output: RoomOutput) -> RoomOutput {
         return output;
     }
     let target = output.priority_seat_id.clone();
-    let fitted = trim_room_seats_with_measure(&output.room, target.as_deref(), |candidate| {
+    let fitted = trim_room_seats_with_measure(output.room, target.as_deref(), |candidate| {
         let probe = RoomOutput {
             room: candidate.clone(),
             priority_seat_id: None,

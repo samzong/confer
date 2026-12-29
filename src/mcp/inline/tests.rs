@@ -94,7 +94,7 @@ async fn wait_output_and_cancel_delivery_enforce_inline_budget_water_filling_and
         .unwrap();
     let server = ConferMcp::with_store(store.clone());
 
-    let raw_fast = "\x1b[32mDownloading 10%\rDownloading 100%\r\n\x1b[0m\x1b]8;;https://example.com\x07Fast verdict: PASS\x1b]8;;\x07";
+    let raw_fast = "hello\x1b[K\nSpinning...\r\x1b[0K\n\x1b[32mDownloading 10%\rDownloading 100%\r\n\x1b[0m\x1b]8;;https://example.com\x07Fast verdict: PASS\x1b]8;;\x07";
     let mut long_a = String::from("HEAD-A-ROOT-CAUSE: schema mismatch in line 1\n");
     for idx in 0..180 {
         long_a.push_str(&format!(
@@ -159,7 +159,7 @@ async fn wait_output_and_cancel_delivery_enforce_inline_budget_water_filling_and
 
     assert_eq!(
         deliveries[0]["final_answer"].as_str().unwrap(),
-        "Downloading 100%\nFast verdict: PASS"
+        "hello\n\nDownloading 100%\nFast verdict: PASS"
     );
     assert!(deliveries[0].get("output_folded").is_none());
     assert_eq!(deliveries[0]["answer_incomplete"], false);
@@ -337,6 +337,7 @@ async fn room_tools_and_errors_enforce_inline_budget_and_keep_priority_seats() {
     assert!(list_full_json.get("omitted_rooms").is_none());
 
     let mut huge_room = room("huge-room", &workspace.to_string_lossy());
+    huge_room.host.agent = Some("界\"".repeat(3000));
     huge_room.updated_at = "2026-12-31T23:59:59.000Z".into();
     for idx in 0..120 {
         let mut member = seat(
@@ -475,4 +476,18 @@ async fn room_tools_and_errors_enforce_inline_budget_and_keep_priority_seats() {
     assert!(err_str.starts_with("FATAL-HEAD"));
     assert!(err_str.ends_with("FATAL-TAIL"));
     assert!(!err_str.contains('\x1b'));
+}
+
+#[test]
+fn terminal_strings_need_a_terminator() {
+    for kind in [']', 'P', 'X', '^', '_'] {
+        let raw = format!("start\x1b{kind}正文");
+        assert_eq!(super::sanitize_terminal_text(&raw), raw);
+        let closed = format!("{raw}\x1b\\end");
+        assert_eq!(super::sanitize_terminal_text(&closed), "startend");
+    }
+    assert_eq!(
+        super::sanitize_terminal_text("\x1bPdata\x07text"),
+        "\x1bPdata\x07text"
+    );
 }

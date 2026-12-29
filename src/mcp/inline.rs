@@ -81,42 +81,58 @@ fn strip_ansi_sequences(input: &str) -> String {
         return input.to_string();
     }
     let mut output = String::with_capacity(input.len());
-    let mut chars = input.chars().peekable();
-    while let Some(ch) = chars.next() {
+    let mut line_start = 0;
+    let mut frame_start = 0;
+    let mut chars = input.char_indices().peekable();
+    while let Some((start, ch)) = chars.next() {
         if ch != '\x1b' {
             output.push(ch);
+            if ch == '\n' {
+                line_start = output.len();
+                frame_start = line_start;
+            } else if ch == '\r' {
+                frame_start = output.len();
+            }
             continue;
         }
-        match chars.peek().copied() {
+        match chars.peek().map(|&(_, ch)| ch) {
             Some('[') => {
                 chars.next();
-                while let Some(&next) = chars.peek() {
-                    let code = next as u32;
-                    if (0x20..=0x3F).contains(&code) {
-                        chars.next();
-                    } else if (0x40..=0x7E).contains(&code) {
-                        chars.next();
-                        break;
-                    } else {
-                        break;
+                while chars
+                    .next_if(|&(_, ch)| (' '..='?').contains(&ch))
+                    .is_some()
+                {}
+                if let Some((end, 'K')) = chars.next_if(|&(_, ch)| ('@'..='~').contains(&ch)) {
+                    match &input[start + 2..end] {
+                        "" | "0" if frame_start > line_start => {
+                            output.drain(line_start..frame_start);
+                            frame_start = line_start;
+                        }
+                        "2" => {
+                            output.truncate(line_start);
+                            frame_start = line_start;
+                        }
+                        _ => {}
                     }
                 }
             }
-            Some(']' | 'P' | 'X' | '^' | '_') => {
+            Some(kind @ (']' | 'P' | 'X' | '^' | '_')) => {
                 chars.next();
-                while let Some(inner) = chars.next() {
-                    if inner == '\x07' {
-                        break;
-                    }
-                    if inner == '\x1b' && chars.peek() == Some(&'\\') {
-                        chars.next();
+                loop {
+                    let Some((_, inner)) = chars.next() else {
+                        output.push_str(&input[start..]);
+                        return output;
+                    };
+                    if (kind == ']' && inner == '\x07')
+                        || (inner == '\x1b' && chars.next_if(|&(_, ch)| ch == '\\').is_some())
+                    {
                         break;
                     }
                 }
             }
             Some('(' | ')' | '*' | '+' | '-' | '.' | '/') => {
                 chars.next();
-                if let Some(&next) = chars.peek()
+                if let Some(&(_, next)) = chars.peek()
                     && (0x20..=0x7E).contains(&(next as u32))
                 {
                     chars.next();

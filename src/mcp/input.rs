@@ -94,47 +94,33 @@ fn describe_value(value: &Value) -> String {
     }
 }
 
-fn extract_optional_string(
-    map: &serde_json::Map<String, Value>,
-    key: &str,
-    tool: &str,
-    field_prefix: &str,
-    fallback: &str,
-) -> Result<Option<String>, String> {
-    let Some(value) = map.get(key) else {
-        return Ok(None);
-    };
-    match value {
-        Value::Null => Ok(None),
-        Value::String(text) => Ok(Some(text.clone())),
-        other => Err(circuit_breaker_error(
-            tool,
-            &format!("{field_prefix}.{key}"),
-            &describe_value(other),
-            None,
-            fallback,
-        )),
-    }
-}
-
 fn parse_seat_object(
-    map: &serde_json::Map<String, Value>,
+    value: &Value,
     tool: &str,
     field_path: &str,
     fallback: &str,
 ) -> Result<SeatSpecInput, String> {
-    Ok(SeatSpecInput {
-        agent: extract_optional_string(map, "agent", tool, field_path, fallback)?,
-        model: extract_optional_string(map, "model", tool, field_path, fallback)?,
-        reasoning_effort: extract_optional_string(
-            map,
-            "reasoning_effort",
+    SeatSpecInput::deserialize(value).map_err(|error| {
+        if let Some((key, invalid)) = value.as_object().and_then(|fields| {
+            fields
+                .iter()
+                .find(|(_, field)| !field.is_null() && !field.is_string())
+        }) {
+            return circuit_breaker_error(
+                tool,
+                &format!("{field_path}.{key}"),
+                &describe_value(invalid),
+                None,
+                fallback,
+            );
+        }
+        circuit_breaker_error(
             tool,
             field_path,
+            "object",
+            Some(&error.to_string()),
             fallback,
-        )?,
-        name: extract_optional_string(map, "name", tool, field_path, fallback)?,
-        instructions: extract_optional_string(map, "instructions", tool, field_path, fallback)?,
+        )
     })
 }
 
@@ -145,9 +131,9 @@ fn parse_seat_spec(
     fallback: &str,
 ) -> Result<SeatSpecInput, String> {
     match &value {
-        Value::Object(map) => parse_seat_object(map, tool, field_path, fallback),
+        Value::Object(_) => parse_seat_object(&value, tool, field_path, fallback),
         Value::String(text) => match serde_json::from_str::<Value>(text) {
-            Ok(Value::Object(map)) => parse_seat_object(&map, tool, field_path, fallback),
+            Ok(object @ Value::Object(_)) => parse_seat_object(&object, tool, field_path, fallback),
             Ok(_) => Err(circuit_breaker_error(
                 tool,
                 field_path,
@@ -281,6 +267,7 @@ pub(super) fn parse_string_list(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CreateRoomArgsWire {
     workspace: PathBuf,
     #[serde(default)]
@@ -314,6 +301,7 @@ impl<'de> Deserialize<'de> for CreateRoomArgs {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct AddSeatArgsWire {
     workspace: PathBuf,
     room_id: String,
@@ -339,6 +327,7 @@ impl<'de> Deserialize<'de> for AddSeatArgs {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct SendMessageArgsWire {
     workspace: PathBuf,
     room_id: String,
@@ -374,6 +363,7 @@ impl<'de> Deserialize<'de> for SendMessageArgs {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct WaitOutputArgsWire {
     workspace: PathBuf,
     room_id: String,
@@ -413,6 +403,7 @@ impl<'de> Deserialize<'de> for WaitOutputParams {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CancelDeliveryArgsWire {
     workspace: PathBuf,
     room_id: String,

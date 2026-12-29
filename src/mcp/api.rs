@@ -9,6 +9,7 @@ use crate::state::StateStore;
 use crate::types::{AgentKind, Readiness, RoomRecord, SeatStatus};
 
 #[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub(super) struct SeatSpecInput {
     #[serde(default)]
     pub(super) agent: Option<String>,
@@ -23,6 +24,7 @@ pub(super) struct SeatSpecInput {
 }
 
 #[derive(Debug, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub(super) struct CreateRoomArgs {
     pub(super) workspace: PathBuf,
     #[serde(default)]
@@ -45,6 +47,7 @@ pub(super) enum RoomScope {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub(super) struct ListRoomsArgs {
     #[serde(default)]
     pub(super) workspace: Option<PathBuf>,
@@ -55,6 +58,7 @@ pub(super) struct ListRoomsArgs {
 }
 
 #[derive(Debug, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub(super) struct AddSeatArgs {
     pub(super) workspace: PathBuf,
     pub(super) room_id: String,
@@ -62,6 +66,7 @@ pub(super) struct AddSeatArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub(super) struct RetireSeatArgs {
     pub(super) workspace: PathBuf,
     pub(super) room_id: String,
@@ -69,6 +74,7 @@ pub(super) struct RetireSeatArgs {
 }
 
 #[derive(Debug, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub(super) struct SendMessageArgs {
     pub(super) workspace: PathBuf,
     pub(super) room_id: String,
@@ -77,6 +83,7 @@ pub(super) struct SendMessageArgs {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct WaitOutputArgs {
     pub(super) workspace: PathBuf,
     pub(super) room_id: String,
@@ -87,6 +94,7 @@ pub(super) struct WaitOutputArgs {
 }
 
 #[derive(Debug, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub(super) struct WaitOutputParams {
     pub(super) workspace: PathBuf,
     pub(super) room_id: String,
@@ -100,6 +108,7 @@ pub(super) struct WaitOutputParams {
 }
 
 #[derive(Debug, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub(super) struct CancelDeliveryArgs {
     pub(super) workspace: PathBuf,
     pub(super) room_id: String,
@@ -108,6 +117,7 @@ pub(super) struct CancelDeliveryArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub(super) struct ClearUncertainDeliveryArgs {
     pub(super) workspace: PathBuf,
     pub(super) room_id: String,

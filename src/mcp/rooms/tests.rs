@@ -272,7 +272,10 @@ async fn retiring_seat_preserves_its_native_session() {
         assert!(service.runtime.has_worker("room-1", "seat-1").await);
     }
 
-    service
+    let lease = store.try_acquire_seat_lease("room-1", "seat-1").unwrap();
+    crate::state::mark_seat_dispatch(&lease, "pending").unwrap();
+    drop(lease);
+    let retired = service
         .retire_seat_inner(RetireSeatArgs {
             workspace,
             room_id: "room-1".into(),
@@ -281,6 +284,7 @@ async fn retiring_seat_preserves_its_native_session() {
         .await
         .unwrap();
 
+    assert!(retired.room.seats[0].previous_delivery_uncertain);
     let seat = &store.load().unwrap().rooms[0].seats[0];
     assert_eq!(seat.status, SeatStatus::Retired);
     assert_eq!(seat.native_session_id.as_deref(), Some("session-1"));
@@ -398,4 +402,26 @@ esac
         })
         .collect::<Vec<_>>();
     assert_eq!(archived, ["archived-thread", "rejected-thread"]);
+}
+
+#[test]
+fn seat_addresses_reserve_broadcast_and_existing_ids() {
+    let readiness = [ready(AgentKind::Claude)];
+    let select = |names: &[&str]| {
+        let specs = names
+            .iter()
+            .map(|name| SeatSpecInput {
+                name: Some(name.to_string()),
+                ..Default::default()
+            })
+            .collect();
+        let addresses = HashSet::from(["claude".to_string()]);
+        select_seats(specs, names.len(), None, &readiness, addresses)
+    };
+    assert!(select(&[" * "]).is_err());
+    assert!(select(&[" claude "]).is_err());
+    assert!(select(&["peer", " peer "]).is_err());
+    let seats = select(&["", "   "]).unwrap();
+    assert_eq!(seats[0].name, "claude-2");
+    assert_eq!(seats[1].name, "claude-3");
 }
