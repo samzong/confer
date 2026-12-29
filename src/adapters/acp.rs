@@ -279,7 +279,7 @@ pub(super) async fn run_connection(
                             .map(str::to_owned);
                     }
                 }
-                if signal.is_cancelled() {
+                if signal.is_cancelled() && native {
                     super::process::stop_cancelled_descendants(&signal).await;
                 }
                 state.lock().expect("ACP output lock").active_session = None;
@@ -315,7 +315,7 @@ pub(super) async fn run_connection(
         result = &mut connection => result,
         _ = cancellation.grace_expired(), if native => Err(Error::new(-32000, "cancellation grace expired; terminating agent")),
     };
-    if cancellation.is_cancelled() {
+    if cancellation.is_cancelled() && native {
         super::process::stop_cancelled_descendants(&cancellation).await;
     }
     drop(connection);

@@ -56,10 +56,8 @@ impl Invocation {
 
 fn native_command(executable: &Path, workspace: &Path) -> Command {
     let mut command = Command::new(executable);
-    command
-        .current_dir(workspace)
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE");
+    command.current_dir(workspace);
+    crate::state::scrub_git_env(command.as_std_mut());
     if executable.ends_with("codex")
         && let Some(dir) = std::env::var_os("CODEX_HOME").filter(|dir| !dir.is_empty())
         && let Ok(home) = readiness::resolve_agent_home(Some(dir), dirs::home_dir(), ".codex")
@@ -138,6 +136,7 @@ pub(crate) fn resume_command(
     workspace: &str,
     session_id: &str,
 ) -> Option<String> {
+    config::validate_argument("session ID", session_id).ok()?;
     let session = shell_quote(session_id);
     let resume = match agent {
         AgentKind::Claude => format!("claude --resume {session}"),

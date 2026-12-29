@@ -2,8 +2,8 @@ use super::{AdapterOutput, Invocation, process};
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::path::PathBuf;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
-use tokio::process::{ChildStdin, ChildStdout};
+use tokio::io::AsyncWriteExt;
+use tokio::process::ChildStdin;
 
 pub(crate) fn agent_dir() -> Result<PathBuf> {
     let home = || dirs::home_dir().context("cannot determine home directory");
@@ -70,7 +70,7 @@ fn rpc_error(message: &str, detail: &Value) -> String {
 
 struct Connection {
     input: ChildStdin,
-    output: Lines<BufReader<ChildStdout>>,
+    output: process::BoundedLines,
 }
 
 impl Connection {
@@ -291,7 +291,7 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
     };
     let mut connection = Connection {
         input: child.stdin.take().expect("piped stdin"),
-        output: BufReader::new(child.stdout.take().expect("piped stdout")).lines(),
+        output: process::BoundedLines::take(&mut child),
     };
     let mut session = Session::default();
     let result = tokio::select! {

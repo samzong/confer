@@ -179,8 +179,11 @@ fn builds_agy_command_for_first_and_resume_messages() {
     };
     assert!(build_command(&invalid_resume, &super::prompt_text(&invalid_resume)).is_err());
 
+    for effort in ["none", "xhigh", "max"] {
+        assert!(super::validate_seat_config(AgentKind::Agy, None, Some(effort)).is_ok());
+    }
     let invalid_effort = Invocation {
-        reasoning_effort: Some("xhigh".into()),
+        reasoning_effort: Some("ultra".into()),
         ..invocation(AgentKind::Agy)
     };
     assert!(build_command(&invalid_effort, &super::prompt_text(&invalid_effort)).is_err());

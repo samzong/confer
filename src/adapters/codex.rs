@@ -3,10 +3,10 @@ use std::process::Stdio;
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
-use tokio::process::{Child, ChildStdin, ChildStdout};
+use tokio::io::AsyncWriteExt;
+use tokio::process::{Child, ChildStdin};
 
-use super::process::StderrCapture;
+use super::process::{self, StderrCapture};
 use super::{AdapterOutput, Invocation, error_text};
 
 #[derive(Debug)]
@@ -22,7 +22,7 @@ impl std::error::Error for RpcError {}
 
 struct Connection {
     input: ChildStdin,
-    output: Lines<BufReader<ChildStdout>>,
+    output: process::BoundedLines,
     next_id: u64,
     events: Vec<Value>,
     question: Option<Value>,
@@ -34,7 +34,7 @@ impl Connection {
     fn attach(child: &mut Child, cancellation: super::Cancellation) -> Self {
         Self {
             input: child.stdin.take().expect("piped stdin"),
-            output: BufReader::new(child.stdout.take().expect("piped stdout")).lines(),
+            output: process::BoundedLines::take(child),
             next_id: 0,
             events: Vec::new(),
             question: None,
@@ -51,22 +51,24 @@ impl Connection {
         Ok(())
     }
 
-    async fn read(&mut self) -> Result<Value> {
+    async fn read(&mut self) -> Result<(Value, usize)> {
         let line = self
             .output
             .next_line()
             .await?
             .context("Codex app-server closed its output")?;
-        serde_json::from_str(&line).context("invalid Codex app-server JSON")
+        let value = serde_json::from_str(&line).context("invalid Codex app-server JSON")?;
+        Ok((value, line.len()))
     }
 
     async fn request(&mut self, method: &str, params: Value) -> Result<Value> {
         self.next_id += 1;
         let id = self.next_id;
+        let mut event_bytes = 0;
         self.write(json!({"id":id,"method":method,"params":params}))
             .await?;
         loop {
-            let value = self.read().await?;
+            let (value, bytes) = self.read().await?;
             if value.get("id") == Some(&json!(id)) && value.get("method").is_none() {
                 if let Some(error) = value.get("error") {
                     let message = error
@@ -80,7 +82,7 @@ impl Connection {
                     .cloned()
                     .context("Codex response has no result");
             }
-            if value.get("id").is_some() {
+            if value.get("id").is_some() && value.get("method").is_some() {
                 if matches!(method, "initialize" | "account/rateLimits/read") {
                     bail!("unexpected server request during {method}");
                 }
@@ -91,6 +93,10 @@ impl Connection {
                     Some("item/completed" | "turn/completed")
                 )
             {
+                event_bytes += bytes;
+                if event_bytes > process::OUTPUT_LIMIT || self.events.len() >= 4096 {
+                    bail!("too many pending Codex events");
+                }
                 self.events.push(value);
             }
         }
@@ -213,7 +219,7 @@ impl Connection {
                 Some(event) => event,
                 None => tokio::select! {
                     biased;
-                    event = self.read() => event?,
+                    event = self.read() => event?.0,
                     _ = invocation.cancellation.cancelled(), if !interrupted => {
                         interrupted = true;
                         super::process::stop_cancelled_descendants(&invocation.cancellation).await;
@@ -280,7 +286,10 @@ impl Connection {
 }
 
 pub(super) async fn rate_limits(executable: &Path, home: &Path) -> Result<Value> {
-    let mut child = super::native_command(executable, home)
+    let mut command = super::native_command(executable, home);
+    #[cfg(unix)]
+    command.process_group(0);
+    let mut child = command
         .arg("app-server")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -296,12 +305,25 @@ pub(super) async fn rate_limits(executable: &Path, home: &Path) -> Result<Value>
     })
     .await;
     drop(connection);
-    super::process::reap(&mut child).await?;
+    finish_request(&mut child, result.is_err()).await?;
     result?
+}
+
+async fn finish_request(child: &mut Child, timed_out: bool) -> Result<()> {
+    if timed_out {
+        let termination = process::terminate(child).await;
+        process::wait_after_kill(child).await?;
+        termination?;
+    } else {
+        super::reap(child).await?;
+    }
+    Ok(())
 }
 
 pub(super) async fn archive(executable: &Path, workspace: &Path, thread: &str) -> Result<()> {
     let mut command = super::native_command(executable, workspace);
+    #[cfg(unix)]
+    command.process_group(0);
     let mut child = command
         .arg("app-server")
         .stdin(Stdio::piped())
@@ -318,11 +340,12 @@ pub(super) async fn archive(executable: &Path, workspace: &Path, thread: &str) -
             .request("thread/archive", json!({"threadId":thread}))
             .await
     })
-    .await
-    .unwrap_or_else(|_| Err(anyhow::anyhow!("thread/archive timed out")));
+    .await;
     drop(connection);
-    let _ = super::process::reap(&mut child).await;
+    let cleanup = finish_request(&mut child, result.is_err()).await;
     let stderr = stderr.finish().await;
+    let result = result.context("thread/archive timed out")?;
+    cleanup?;
     result.map(drop).map_err(|error| {
         anyhow::anyhow!(error_text(
             &error.to_string(),

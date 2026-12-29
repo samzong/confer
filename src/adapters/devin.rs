@@ -1,8 +1,8 @@
+use super::process;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
-use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 
 use super::{AdapterOutput, Invocation, cli, error_text, validate_invocation};
@@ -25,10 +25,10 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
         Ok(process) => process,
         Err(error) => return AdapterOutput::failed(error.to_string()),
     };
-    let mut lines = BufReader::new(child.stdout.take().expect("piped stdout")).lines();
-    let mut raw_lines = Vec::new();
+    let mut lines = process::BoundedLines::take(&mut child);
+    let mut raw = String::new();
+    let mut read_error = None;
     let mut terminated = false;
-    let mut stdout_eof = false;
     loop {
         let next = tokio::select! {
             biased;
@@ -39,7 +39,7 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
                 terminated = true;
                 break;
             }
-            next = lines.next_line() => next,
+            next = lines.next_cli_line(&mut child, &invocation.cancellation) => next,
         };
         match next {
             Ok(Some(line)) => {
@@ -50,30 +50,35 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
                 {
                     invocation.cancellation.finish();
                 }
-                raw_lines.push(line);
+                if !raw.is_empty() {
+                    raw.push('\n');
+                }
+                raw.push_str(&line);
             }
             Ok(None) => {
-                stdout_eof = true;
+                if !raw.trim().is_empty() {
+                    invocation.cancellation.finish();
+                }
                 break;
             }
             Err(error) => {
-                raw_lines.push(format!("stdout read failed: {error}"));
+                read_error = Some(format!("stdout read failed: {error}"));
                 break;
             }
         }
+        if raw.len() > process::OUTPUT_LIMIT {
+            read_error = Some("adapter output exceeded 8 MiB limit".into());
+            break;
+        }
     }
-    let stdout = raw_lines.join("\n");
-    let stdout = stdout.trim();
-    let exported = read_export(&export);
+    drop(lines);
+    let stdout = raw.trim();
+    let exported = load_export(&export).await.ok().flatten();
     let observation_error = exported
         .as_ref()
         .and_then(|(id, _)| id.as_deref())
         .and_then(|id| invocation.session_observer.observe(id).err());
-    if stdout_eof && !stdout.is_empty()
-        || exported
-            .as_ref()
-            .is_some_and(|(_, answer)| answer.is_some())
-    {
+    if matches!(exported, Some((_, Some(_)))) {
         invocation.cancellation.finish();
     }
     let status = if terminated {
@@ -89,11 +94,15 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
             }
         }
     };
-    if status.is_err() && invocation.cancellation.is_cancelled() {
+    if status.is_err() {
         invocation.cancellation.mark_uncertain();
     }
     let stderr = String::from_utf8_lossy(&stderr.finish().await).into_owned();
-    let exported = read_export(&export).or(exported);
+    let latest = load_export(&export).await;
+    if let Err(error) = &latest {
+        read_error.get_or_insert_with(|| error.to_string());
+    }
+    let exported = latest.ok().flatten().or(exported);
     let (exported_session, exported_answer) = exported.unwrap_or_default();
     let session_mismatch = match (&invocation.native_session_id, &exported_session) {
         (Some(expected), Some(observed)) if expected != observed => Some(format!(
@@ -116,6 +125,7 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
         Err,
     );
     let result = match status {
+        _ if let Some(error) = read_error => Err(error_text(&error, &stderr, "")),
         Err(error) => Err(format!(
             "failed to wait for {}: {error}",
             invocation.agent.id()
@@ -198,10 +208,30 @@ pub(super) fn build_command(
     Ok(command)
 }
 
-fn read_export(path: &Path) -> Option<(Option<String>, Option<String>)> {
-    let value: Value = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
-    // Only the root session_id is authoritative; nested objects may carry ids
-    // for subagent trajectories or unrelated sessions.
+type Export = (Option<String>, Option<String>);
+
+async fn load_export(path: &Path) -> Result<Option<Export>> {
+    let path = path.to_owned();
+    tokio::task::spawn_blocking(move || {
+        if !path.try_exists()? {
+            return Ok(None);
+        }
+        read_export(&path).map(Some)
+    })
+    .await?
+}
+
+fn read_export(path: &Path) -> Result<Export> {
+    use std::io::Read;
+    const LIMIT: u64 = 16 * 1024 * 1024;
+    let file = std::fs::File::open(path)?;
+    let mut data = Vec::new();
+    file.take(LIMIT + 1).read_to_end(&mut data)?;
+    anyhow::ensure!(
+        data.len() as u64 <= LIMIT,
+        "Devin export exceeded 16 MiB limit"
+    );
+    let value: Value = serde_json::from_slice(&data).context("invalid Devin export")?;
     let session = value
         .get("session_id")
         .and_then(Value::as_str)
@@ -227,7 +257,7 @@ fn read_export(path: &Path) -> Option<(Option<String>, Option<String>)> {
                     .filter(|text| !text.is_empty())
             })
         });
-    Some((session, answer))
+    Ok((session, answer))
 }
 
 #[cfg(test)]
@@ -387,7 +417,7 @@ mod tests {
         assert_eq!(answer, None);
 
         std::fs::write(&export, "not json").unwrap();
-        assert!(read_export(&export).is_none());
-        assert!(read_export(&directory.path().join("missing.json")).is_none());
+        assert!(read_export(&export).is_err());
+        assert!(read_export(&directory.path().join("missing.json")).is_err());
     }
 }

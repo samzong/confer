@@ -2,8 +2,63 @@ use super::Invocation;
 use std::path::Path;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
-use tokio::io::AsyncReadExt;
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::process::{Child, Command};
+
+pub(super) const OUTPUT_LIMIT: usize = 8 * 1024 * 1024;
+
+pub(super) struct BoundedLines {
+    lines: tokio::io::Lines<tokio::io::Take<BufReader<tokio::process::ChildStdout>>>,
+    deadline: Option<tokio::time::Instant>,
+}
+
+impl BoundedLines {
+    pub(super) fn take(child: &mut Child) -> Self {
+        let stdout = BufReader::new(child.stdout.take().expect("piped stdout"));
+        Self {
+            lines: stdout.take(OUTPUT_LIMIT as u64 + 1).lines(),
+            deadline: None,
+        }
+    }
+
+    pub(super) async fn next_line(&mut self) -> std::io::Result<Option<String>> {
+        let line = self.lines.next_line().await?;
+        if line.as_ref().is_some_and(|line| line.len() > OUTPUT_LIMIT) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "adapter output line exceeded 8 MiB limit",
+            ));
+        }
+        self.lines.get_mut().set_limit(OUTPUT_LIMIT as u64 + 1);
+        Ok(line)
+    }
+
+    pub(super) async fn next_cli_line(
+        &mut self,
+        child: &mut Child,
+        cancellation: &super::Cancellation,
+    ) -> std::io::Result<Option<String>> {
+        use tokio::time::{Instant, timeout_at};
+        if child.id().is_some() {
+            tokio::select! {
+                biased;
+                status = child.wait() => status.inspect_err(|_| cancellation.mark_uncertain())?,
+                line = self.next_line() => return line,
+            };
+        }
+        let deadline = *self
+            .deadline
+            .get_or_insert_with(|| Instant::now() + Duration::from_millis(250));
+        if Instant::now() < deadline
+            && let Ok(line) = timeout_at(deadline, self.next_line()).await
+        {
+            return line;
+        }
+        self.lines.get_mut().set_limit(0);
+        self.lines.next_line().await
+    }
+}
 
 #[cfg(unix)]
 async fn kill_target(id: i32) -> std::io::Result<()> {
@@ -46,13 +101,21 @@ struct ProcessRow {
 
 #[cfg(unix)]
 async fn process_table() -> std::io::Result<Vec<ProcessRow>> {
-    let output = tokio::time::timeout(
-        std::time::Duration::from_secs(1),
-        Command::new("/bin/ps")
-            .args(["-A", "-o", "pid=,ppid=,pgid=,stat="])
-            .kill_on_drop(true)
-            .output(),
-    )
+    let output = tokio::time::timeout(std::time::Duration::from_secs(1), async {
+        for ps in ["/bin/ps", "/usr/bin/ps", "ps"] {
+            match Command::new(ps)
+                .args(["-A", "-o", "pid=,ppid=,pgid=,stat="])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .kill_on_drop(true)
+                .spawn()
+            {
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                child => return child?.wait_with_output().await,
+            }
+        }
+        Err(std::io::ErrorKind::NotFound.into())
+    })
     .await
     .map_err(|_| {
         std::io::Error::new(
@@ -180,7 +243,7 @@ pub(super) async fn reap(child: &mut Child) -> std::io::Result<Option<std::proce
         Ok(status) => status.map(Some),
         Err(_) => {
             child.start_kill()?;
-            child.wait().await?;
+            wait_after_kill(child).await?;
             Ok(None)
         }
     }
@@ -215,7 +278,7 @@ pub(super) async fn reap_with_cancellation(
     } else {
         result
     };
-    if result.is_err() && cancellation.is_cancelled() {
+    if result.is_err() {
         cancellation.mark_uncertain();
     }
     result
@@ -263,8 +326,9 @@ pub(super) fn error_text(prefix: &str, stderr: &str, stdout: &str) -> String {
     } else {
         stdout.trim()
     };
+    let prefix = redact_secrets(prefix);
     if detail.is_empty() {
-        prefix.to_string()
+        prefix
     } else {
         format!("{prefix}: {}", truncate(&redact_secrets(detail)))
     }
