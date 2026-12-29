@@ -273,6 +273,13 @@ fn paired_hosts_install_bundled_skills_in_user_and_project_scopes() {
 fn skill_directory_overrides_follow_host_configuration_roots() {
     for (host, variable, value, root) in [
         ("gemini-cli", "GEMINI_CLI_HOME", "custom", "custom/.gemini"),
+        (
+            "gemini-cli",
+            "GEMINI_CLI_HOME",
+            "~/custom",
+            "custom/.gemini",
+        ),
+        ("qoder", "QODER_CONFIG_DIR", "~/custom", "custom"),
         ("qwen", "QWEN_HOME", "custom", "custom"),
         ("qwen", "QWEN_HOME", "~/custom", "custom"),
         ("qoder", "QODER_CONFIG_DIR", "custom", "custom"),
@@ -313,6 +320,24 @@ fn skill_directory_overrides_follow_host_configuration_roots() {
             assert!(!dir.path().join(default).exists());
         }
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn user_skill_overrides_resolve_existing_links_before_parent_directories() {
+    let home = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let child = outside.path().join("child");
+    std::fs::create_dir(&child).unwrap();
+    std::os::unix::fs::symlink(child, home.path().join("link")).unwrap();
+    let output = run_with_env(
+        home.path(),
+        &["skill", "install", "--agent", "qoder", "--yes"],
+        &[("QODER_CONFIG_DIR", "link/../custom")],
+    );
+    assert!(!output.status.success());
+    assert!(!outside.path().join("custom").exists());
+    assert!(!home.path().join("custom").exists());
 }
 
 #[test]

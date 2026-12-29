@@ -126,7 +126,12 @@ fn run_skill_install(
     });
     kitup::install_flag_error(&flags.errors)?;
     let agents = supported_skill_agents(flags.agents, flags.scope)?;
-    let hosts_file = install_host::skill_hosts_file(flags.scope, &agents)?;
+    let override_hint = if scope_set {
+        ""
+    } else {
+        " Pass --scope project to install in the current project."
+    };
+    let hosts_file = install_host::skill_hosts_file(flags.scope, &agents, override_hint)?;
     let base = kitup::BaseOptions {
         hosts_file: hosts_file.as_ref().map(|file| file.path().to_path_buf()),
         ..Default::default()
@@ -148,6 +153,22 @@ fn run_skill_install(
         scope_set: flags.scope_set,
         prompt_scope: true,
     })?;
+    if !report.report.conflicts.is_empty() {
+        let mut details = Vec::new();
+        for conflict in &report.report.conflicts {
+            let target = &conflict.target;
+            let hosts = target
+                .host_id
+                .clone()
+                .unwrap_or_else(|| target.host_ids.join(", "));
+            details.push(format!(
+                "{hosts} at {}: {}",
+                target.target_dir.display(),
+                conflict.reason
+            ));
+        }
+        bail!("Skill installation conflicts:\n{}", details.join("\n"));
+    }
     kitup::install_workflow_error(&report)?;
     Ok(())
 }

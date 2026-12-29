@@ -67,8 +67,8 @@ fn run_hosts(agents: &[String], dry_run: bool, action: HostAction) -> Result<()>
                 &outcome.host,
                 outcome.message.as_deref(),
             )),
-            Outcome::Canceled => {}
-            _ => changed += 1,
+            _ if outcome.changed && !dry_run => changed += 1,
+            _ => {}
         }
     }
     for message in &report.messages {
@@ -107,6 +107,9 @@ fn mcpup_host_id(host: InstallHost) -> &'static str {
 
 fn resolve_hosts(agents: &[String]) -> Result<(Vec<InstallHost>, Vec<InstallHost>)> {
     if agents.is_empty() || agents.iter().any(|agent| agent.trim() == "*") {
+        if agents.len() > 1 {
+            bail!("Use --agent '*' alone.");
+        }
         let mut selected = Vec::new();
         let mut skipped = Vec::new();
         for host in InstallHost::all() {

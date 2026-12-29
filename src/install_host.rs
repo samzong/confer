@@ -1,8 +1,8 @@
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 
-use crate::types::AgentKind;
+use crate::{adapters::catalog::directory_override, types::AgentKind};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum InstallHost {
@@ -123,34 +123,65 @@ impl InstallHost {
                 .or_else(|| dirs::home_dir().map(|home| home.join(".config")))
                 .context("cannot determine OpenCode config directory")?
                 .join("opencode/opencode.json")),
-            Self::GeminiCli => Ok(std::env::var_os("GEMINI_CLI_HOME")
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
-                .unwrap_or(home()?)
-                .join(".gemini/settings.json")),
-            Self::Qwen => {
-                let root = match std::env::var_os("QWEN_HOME").filter(|value| !value.is_empty()) {
-                    Some(value) if value == "~" => home()?,
-                    Some(value) => {
-                        match value.to_str().and_then(|value| value.strip_prefix("~/")) {
-                            Some(relative) => home()?.join(relative),
-                            None => PathBuf::from(value),
-                        }
-                    }
-                    None => home()?.join(".qwen"),
-                };
-                Ok(root.join("settings.json"))
+            Self::GeminiCli => {
+                Ok(config_root("GEMINI_CLI_HOME", &home()?, "").join(".gemini/settings.json"))
             }
+            Self::Qwen => Ok(config_root("QWEN_HOME", &home()?, ".qwen").join("settings.json")),
             Self::Droid => Ok(home()?.join(".factory/mcp.json")),
-            Self::Qoder => Ok(std::env::var_os("QODER_CONFIG_DIR")
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
-                .unwrap_or(home()?.join(".qoder"))
-                .join("settings.json")),
+            Self::Qoder => {
+                Ok(config_root("QODER_CONFIG_DIR", &home()?, ".qoder").join("settings.json"))
+            }
             Self::Kiro => Ok(home()?.join(".kiro/settings/mcp.json")),
             Self::Agent(_) => bail!("{} does not use an MCP config file", self.id()),
         }
     }
+}
+
+fn config_root(variable: &str, home: &Path, default: &str) -> PathBuf {
+    directory_override(variable, home).unwrap_or_else(|| home.join(default))
+}
+
+fn resolve_directory(path: &Path) -> Result<PathBuf> {
+    for ancestor in path.ancestors() {
+        match ancestor.symlink_metadata() {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error.into()),
+            Ok(_) => {
+                let tail = path.strip_prefix(ancestor)?;
+                if !tail.components().all(|c| matches!(c, Component::Normal(_))) {
+                    bail!("Cannot resolve a parent component after a missing directory.");
+                }
+                return Ok(ancestor.canonicalize()?.join(tail));
+            }
+        }
+    }
+    bail!("No existing parent directory.")
+}
+
+fn skill_override_root(host: InstallHost, variable: &str) -> Result<String> {
+    let config = host.config_path()?;
+    let directory = config
+        .parent()
+        .context("host config has no parent directory")?;
+    let home = dirs::home_dir()
+        .context("cannot determine home directory")?
+        .canonicalize()?;
+    let resolved = resolve_directory(&std::path::absolute(directory)?)
+        .with_context(|| format!("Cannot resolve {variable} for {}", host.id()))?;
+    if !resolved.starts_with(&home)
+        || !resolve_directory(&resolved.join("skills/confer"))?.starts_with(&home)
+    {
+        bail!(
+            "{} Skill directory from {variable} resolves outside HOME.",
+            host.id()
+        );
+    }
+    let relative = resolved.strip_prefix(&home)?;
+    let relative = relative.to_str().context("Skill path must be UTF-8")?;
+    if relative.is_empty() {
+        return Ok("~".into());
+    }
+    Ok(format!("~/{relative}"))
 }
 
 pub(crate) fn supported_host_ids() -> String {
@@ -164,6 +195,7 @@ pub(crate) fn supported_host_ids() -> String {
 pub(crate) fn skill_hosts_file(
     scope: kitup::Scope,
     selector: &kitup::AgentSelector,
+    override_hint: &str,
 ) -> Result<Option<tempfile::NamedTempFile>> {
     let mut hosts = kitup::load_host_spec(None)?;
     let mut changed = false;
@@ -197,31 +229,8 @@ pub(crate) fn skill_hosts_file(
         if std::env::var_os(variable).is_none_or(|value| value.is_empty()) {
             continue;
         }
-        let config = host.config_path()?;
-        let directory = config
-            .parent()
-            .context("host config has no parent directory")?;
-        let directory = if directory.is_absolute() {
-            directory.to_path_buf()
-        } else {
-            std::env::current_dir()?.join(directory)
-        };
-        let home = dirs::home_dir().context("cannot determine home directory")?;
-        let canonical_home = home.canonicalize().unwrap_or_else(|_| home.clone());
-        let relative = directory
-            .strip_prefix(&home)
-            .or_else(|_| directory.strip_prefix(&canonical_home))
-            .with_context(|| {
-                format!(
-                    "Kitup requires {} Skill paths inside HOME; {variable} resolves outside HOME",
-                    host.id()
-                )
-            })?;
-        let root = if relative.as_os_str().is_empty() {
-            "~".to_string()
-        } else {
-            format!("~/{}", relative.to_string_lossy())
-        };
+        let root = skill_override_root(host, variable)
+            .map_err(|error| anyhow::anyhow!("{error:#}{override_hint}"))?;
         let entry = hosts
             .iter_mut()
             .find(|entry| entry.id == host.skill_host_id())

@@ -108,7 +108,7 @@ fn new_models_inherit_user_choices_across_hosts_without_silent_substitution() {
     );
     one.call(
         "model_preferences",
-        json!({"action":"clear","model":"aurora","temporary_only":true}),
+        json!({"action":"clear","model":"aurora","temporary_only":true,"prefer":[]}),
     );
     assert_eq!(
         two.call("resolve_model", pick.clone())["route"],
@@ -157,6 +157,22 @@ fn new_models_inherit_user_choices_across_hosts_without_silent_substitution() {
 }
 
 #[test]
+fn preference_defaults_depend_on_the_action() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut host = Host::new(dir.path());
+    for prefer in [json!([]), Value::Null] {
+        for action in ["list", "clear", "set"] {
+            let args = json!({"action":action,"prefer":prefer,"model":"aurora"});
+            let result = host.rpc(
+                "tools/call",
+                json!({"name":"model_preferences","arguments":args}),
+            );
+            assert_eq!(result["isError"] == true, action == "set", "{result}");
+        }
+    }
+}
+
+#[test]
 fn quota_is_opt_in_and_only_enabled_windows_can_block_selection() {
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path();
@@ -167,9 +183,9 @@ fn quota_is_opt_in_and_only_enabled_windows_can_block_selection() {
         "agy",
         r#"
 case "$1" in
-models) printf 'aurora-3-zinc-high\tAurora 3 Zinc (High)\n';;
+models) printf 'aurora-3-zinc-high\tZinc (High)\naurora-3-zinc-low\tZinc (Low)\n';;
 usage) : > probed
-echo '{"command":{"data":{"groups":[{"description":"Aurora 3 Zinc","buckets":[{"remaining_fraction":0,"reset_time":"2099-01-01T00:00:00Z"},{"remaining_fraction":0,"reset_time":"2099-02-01T00:00:00Z","disabled":true}]}]}}}';;
+echo '{"command":{"data":{"groups":[{"description":"Zinc","buckets":[{"remaining_fraction":0,"reset_time":"2099-01-01T00:00:00Z"},{"remaining_fraction":0,"reset_time":"2099-02-01T00:00:00Z","disabled":true}]}]}}}';;
 *) exit 1;;
 esac"#,
     );

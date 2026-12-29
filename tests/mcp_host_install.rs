@@ -230,6 +230,14 @@ fn auto_discovery_uses_path_only_for_supported_hosts_and_reports_accurate_skips(
             .is_none()
     );
 
+    for action in ["install", "uninstall"] {
+        let out = run(
+            dir.path(),
+            &["mcp", action, "--agent", "*", "--agent", "typo"],
+        );
+        assert!(!out.status.success());
+    }
+
     for invalid in ["hermes", "amp", "junie"] {
         let out = run(dir.path(), &["mcp", "install", "--agent", invalid]);
         assert!(!out.status.success());
