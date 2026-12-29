@@ -60,6 +60,12 @@ fn native_command(executable: &Path, workspace: &Path) -> Command {
         .current_dir(workspace)
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE");
+    if executable.ends_with("codex")
+        && let Some(dir) = std::env::var_os("CODEX_HOME").filter(|dir| !dir.is_empty())
+        && let Ok(home) = readiness::resolve_agent_home(Some(dir), dirs::home_dir(), ".codex")
+    {
+        command.env("CODEX_HOME", home);
+    }
     command
 }
 
@@ -135,7 +141,7 @@ pub(crate) fn resume_command(
     let session = shell_quote(session_id);
     let resume = match agent {
         AgentKind::Claude => format!("claude --resume {session}"),
-        AgentKind::Codex => format!("codex resume {session}"),
+        AgentKind::Codex => format!("codex resume -- {session}"),
         AgentKind::Grok => format!("grok --resume {session}"),
         AgentKind::Agy => format!("agy --conversation {session}"),
         AgentKind::Copilot => format!("copilot --resume={session}"),
@@ -159,6 +165,7 @@ pub(crate) fn resume_command(
 
 fn shell_quote(value: &str) -> String {
     let plain = !value.is_empty()
+        && !value.starts_with('=')
         && value
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "/._-+@%:,=".contains(c));

@@ -98,7 +98,10 @@ fn has_local_auth_marker(agent: AgentKind) -> bool {
             ".claude/.credentials.json",
             ".claude/config.json",
         ],
-        AgentKind::Codex => &[".codex/auth.json"],
+        AgentKind::Codex => {
+            return resolve_agent_home(std::env::var_os("CODEX_HOME"), Some(home), ".codex")
+                .is_ok_and(|dir| dir.join("auth.json").is_file());
+        }
         AgentKind::Cursor => &[".cursor/cli-config.json"],
         AgentKind::Grok => &[".grok/auth.json"],
         AgentKind::Agy => &[
@@ -181,18 +184,22 @@ pub(crate) fn resolve_kimi_home(
     kimi_code_home: Option<std::ffi::OsString>,
     home: Option<PathBuf>,
 ) -> Result<PathBuf> {
-    match kimi_code_home.filter(|value| !value.is_empty()) {
-        Some(dir) => {
-            let dir = PathBuf::from(dir);
-            if dir.is_absolute() {
-                Ok(dir)
-            } else {
-                let cwd = std::env::current_dir().context("cannot determine current directory")?;
-                Ok(cwd.join(dir))
-            }
-        }
-        None => home
-            .map(|home| home.join(".kimi-code"))
-            .context("cannot determine home directory"),
+    resolve_agent_home(kimi_code_home, home, ".kimi-code")
+}
+
+pub(super) fn resolve_agent_home(
+    override_dir: Option<std::ffi::OsString>,
+    home: Option<PathBuf>,
+    default: &str,
+) -> Result<PathBuf> {
+    let home = home.context("cannot determine home directory");
+    let Some(dir) = override_dir.filter(|dir| !dir.is_empty()) else {
+        return Ok(home?.join(default));
+    };
+    let path = PathBuf::from(dir);
+    match path.strip_prefix("~") {
+        Ok(relative) if relative.as_os_str().is_empty() => home,
+        Ok(relative) => Ok(home?.join(relative)),
+        Err(_) => Ok(std::path::absolute(path)?),
     }
 }
