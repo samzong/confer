@@ -173,9 +173,13 @@ pub(crate) fn live_seats(root: &Path) -> HashMap<u32, Option<Vec<RunningSeat>>> 
         let Ok(lease) = File::open(entry.path().join("lease")) else {
             continue;
         };
-        let held = matches!(lease.try_lock_shared(), Err(TryLockError::WouldBlock));
-        if !held {
-            continue;
+        match lease.try_lock_shared() {
+            Ok(()) => {
+                let _ = lease.unlock();
+                continue;
+            }
+            Err(TryLockError::WouldBlock) => {}
+            Err(TryLockError::Error(_)) => continue,
         }
         let seats = fs::read(entry.path().join("seats.json"))
             .ok()
