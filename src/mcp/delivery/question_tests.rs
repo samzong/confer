@@ -96,8 +96,10 @@ for line in sys.stdin:
             pending=v
             if codex:
                 response(v,{'turn':{'id':'turn-1'}})
+                send({'method':'item/completed','params':{'threadId':sid,'turnId':'turn-1','item':{'type':'agentMessage','text':'Intro'}}})
                 params={'threadId':sid,'turnId':'turn-1','itemId':'question-1','isBlocking':True,'questions':[{'id':'q1','header':'Confirm','question':'Which target?','isOther':False,'isSecret':False,'options':[{'label':'A','description':'First target'}]}]}
             else:
+                send({'method':'session/update','params':{'sessionId':sid,'update':{'sessionUpdate':'agent_message_chunk','content':{'type':'text','text':'Intro'}}}})
                 params={'sessionId':sid,'toolCallId':'question-1','title':'Confirm','questions':[{'id':'q1','prompt':'Which target?','options':[{'id':'a','label':'A'}],'allowMultiple':False}]}
             send({'id':question_request,'method':'item/tool/requestUserInput' if codex else '_cursor/ask_question','params':params})
     elif m=='turn/interrupt':
@@ -183,6 +185,8 @@ for line in sys.stdin:
             DeliveryStatus::AwaitingAnswer,
             "{delivery:?}"
         );
+        assert_eq!(delivery.final_answer.as_deref(), Some("Intro"));
+        assert!(!delivery.answer_incomplete);
         assert!(delivery.error.is_none(), "{delivery:?}");
         assert!(
             delivery
@@ -232,6 +236,7 @@ for line in sys.stdin:
             .await
             .unwrap();
         assert!(result.completed, "{result:?}");
+        assert_eq!(result.deliveries[0].status, DeliveryStatus::Failed);
         assert!(result.deliveries[0].error.is_some(), "{result:?}");
         assert!(
             result.deliveries[0]

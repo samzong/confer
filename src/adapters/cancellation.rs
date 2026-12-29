@@ -1,9 +1,16 @@
 use tokio::sync::watch;
 use tokio::time::Instant;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum StopKind {
+    Question,
+    CallerCancel,
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 struct State {
     deadline: Option<Instant>,
+    kind: Option<StopKind>,
     finished: bool,
     uncertain: bool,
     process_id: Option<u32>,
@@ -20,10 +27,23 @@ impl Default for Cancellation {
 
 impl Cancellation {
     pub(crate) fn cancel(&self) {
+        self.stop(StopKind::CallerCancel);
+    }
+
+    pub(crate) fn stop_for_question(&self) {
+        self.stop(StopKind::Question);
+    }
+
+    fn stop(&self, kind: StopKind) {
         self.0.send_if_modified(|state| {
+            if state.kind == Some(StopKind::Question) && kind == StopKind::CallerCancel {
+                state.kind = Some(kind);
+                return true;
+            }
             if state.deadline.is_some() || state.finished {
                 return false;
             }
+            state.kind = Some(kind);
             state.deadline = Some(Instant::now() + std::time::Duration::from_secs(3));
             true
         });
@@ -57,16 +77,20 @@ impl Cancellation {
     }
 
     pub(crate) fn is_cancelled(&self) -> bool {
-        self.0.borrow().deadline.is_some()
+        self.0.borrow().kind == Some(StopKind::CallerCancel)
     }
 
     pub(crate) async fn cancelled(&self) {
         let mut receiver = self.0.subscribe();
-        let _ = receiver.wait_for(|state| state.deadline.is_some()).await;
+        tokio::select! {
+            _ = receiver.wait_for(|state| state.kind == Some(StopKind::CallerCancel)) => {}
+            _ = self.grace_expired() => {}
+        }
     }
 
     pub(super) async fn grace_expired(&self) {
-        self.cancelled().await;
+        let mut receiver = self.0.subscribe();
+        let _ = receiver.wait_for(|state| state.deadline.is_some()).await;
         let deadline = self.0.borrow().deadline.expect("cancellation deadline");
         tokio::time::sleep_until(deadline).await;
     }

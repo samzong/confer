@@ -88,6 +88,7 @@ Confer stores disposable room metadata and advisory seat lease files:
 $XDG_STATE_HOME/confer/rooms.json
 $XDG_STATE_HOME/confer/rooms.json.lock
 $XDG_STATE_HOME/confer/seat-locks/*.lock
+$XDG_STATE_HOME/confer/runtime/<pid>-<suffix>/{lease,seats.json}
 ```
 
 On macOS and Linux, `XDG_STATE_HOME` must be an absolute path. An unset, empty, or relative value falls back to `~/.local/state`. The legacy `~/.confer` directory is neither read nor migrated; existing files remain untouched. Restart all Confer MCP processes after upgrading. Native agent sessions remain in their original stores.
@@ -101,6 +102,8 @@ On macOS and Linux, `XDG_STATE_HOME` must be an absolute path. An unset, empty, 
 - native agent session ID and adapter recovery fields when a session has started.
 
 These files do not contain message bodies, agent replies, queued messages, delivery status, full transcripts, tool calls, thinking, or code snapshots. A seat lease file holds the current delivery ID from the moment its worker takes the lease until that delivery returns; it contains no message content. Native agent stores remain the source of truth for conversation history.
+
+At startup, Confer scans up to 128 entries in `runtime/`. It removes stale instance directories only if it can lock their leases. It stages a new directory, takes an exclusive `flock` on `lease`, and creates an empty `seats.json` snapshot. It then renames the directory to publish it. Confer holds the lock while it publishes running seats and removes the directory on normal exit. `confer status` probes leases and reads live snapshots without changing the files.
 
 Room metadata writes use a short advisory lock and atomic replacement. Current writes use schema version 3; versions 1 and 2 remain readable and normalize on the next mutation, while unknown newer versions fail closed. Removing the disposable room cache resets Confer discovery without deleting native agent sessions.
 
@@ -198,7 +201,7 @@ Adds one private seat using `room_id`, the host-verified workspace root in `work
 
 ### `retire_seat`
 
-Retires one seat by name or ID using `room_id`, `seat`, and the host-verified workspace root in `workspace`. A busy seat returns `seat_busy`. Retirement preserves the native session mapping but is irreversible. After a Codex seat with a recorded thread retires, Confer archives that thread with app-server `thread/archive`. The thread then leaves the recent list of Codex. Archiving is best effort. If it fails, for example because another process holds the thread, Confer writes the error to its stderr and the retirement still succeeds.
+Retires one seat by name or ID using `room_id`, `seat`, and the host-verified workspace root in `workspace`. Queued or running deliveries in this process and active seat leases block retirement with `seat_busy`. Retirement preserves the native session mapping but is irreversible. After a Codex seat with a recorded thread retires, Confer archives that thread with app-server `thread/archive`. The thread then leaves the recent list of Codex. Archiving is best effort. If it fails, for example because another process holds the thread, Confer writes the error to its stderr and the retirement still succeeds.
 
 ### `list_rooms`
 
@@ -233,9 +236,9 @@ The result contains one delivery entry per requested ID, in input order. Queued 
 
 Native cancellation preserves the existing adapter lifecycle and lets the agent acknowledge the end of its turn. Unconditional process termination is the simpler alternative, but it provides no native completion response. Confer uses it only for CLI bridges and native cancellation timeouts.
 
-Each adapter starts in a separate process group on Unix. Forced termination kills that group. For every cancellation, Confer scans and stops tool descendants before it disconnects the Agent, including when the Agent acknowledges native cancellation. Forced termination also scans and terminates descendant groups, including separate shell tool groups. Each scan has a one-second limit. A failed scan marks the result uncertain. A `cancelled` result only confirms that the process tree Confer can track stopped. Detached or reparented processes, such as background daemons or development servers, can continue running. The host must inspect these processes separately. On non-Unix platforms, termination stops only the direct child. Descendant termination is not guaranteed there.
+Each adapter starts in a separate process group on Unix. Forced termination kills that group. For every caller cancellation, Confer scans and stops tool descendants before it disconnects the Agent, including when the Agent acknowledges native cancellation. Forced termination also scans and terminates descendant groups, including separate shell tool groups. Each scan has a one-second limit. A failed scan marks the result uncertain. A `cancelled` result only confirms that the process tree Confer can track stopped. Detached or reparented processes, such as background daemons or development servers, can continue running. The host must inspect these processes separately. On non-Unix platforms, termination stops only the direct child. Descendant termination is not guaranteed there.
 
-After forced termination, Confer waits up to three seconds for the child to exit. The tool waits up to eight seconds for adapter cleanup and session persistence. If cleanup exceeds that limit, it returns `timed_out: true` and `previous_delivery_uncertain: true` for unfinished deliveries. Those deliveries remain `running` until cleanup finishes. Confer releases the seat lease before it returns `cancelled`. If process termination or reaping fails, the result reports `previous_delivery_uncertain: true`. This flag means native work is not confirmed stopped, even when the delivery is `cancelled`. A partial answer, when available, has `answer_incomplete: true`. An adapter or persistence error remains available in `error`. Finished deliveries keep their current status and output. Confer marks an answer complete at ACP `end_turn`, Codex `turn/completed`, or a final CLI result. Later cancellation during close, unsubscribe, or process reaping cannot change that answer to `cancelled` or incomplete. Unknown IDs use the same unknown or expired delivery error as `wait_output`.
+After forced termination, Confer waits up to three seconds for the child to exit. The tool waits up to eight seconds for adapter cleanup and session persistence. If cleanup exceeds that limit, it returns `timed_out: true` and `previous_delivery_uncertain: true` for unfinished deliveries. This timeout affects only the response. Those deliveries remain `running` until cleanup finishes. Confer releases the seat lease before it returns `cancelled`. If process termination or reaping fails, the result reports `previous_delivery_uncertain: true`. This flag means native work is not confirmed stopped, even when the delivery is `cancelled`. A partial answer, when available, has `answer_incomplete: true`. An adapter or persistence error remains available in `error`. Finished deliveries keep their current status and output. Confer marks an answer complete at ACP `end_turn`, Codex `turn/completed`, or a final CLI result. Later cancellation during close, unsubscribe, or process reaping cannot change that answer to `cancelled` or incomplete. Unknown IDs use the same unknown or expired delivery error as `wait_output`.
 
 Cancellation does not retire the seat or undo side effects. Queued deliveries proceed only if cleanup leaves no uncertain marker. Otherwise, they fail before dispatch. Inspect native work, then clear the marker before sending again. Later sends resume the recorded session. If no ID was observed, the cancellation result explains that the next explicit send creates a new native session.
 
@@ -243,21 +246,22 @@ When serialized output exceeds 8,800 UTF-8 bytes, `cancel_delivery` folds long f
 
 ### `wait_output`
 
-Waits for specified deliveries or the room’s current live deliveries. Requires `room_id` and the host-verified workspace root in `workspace`. `timeout_ms` defaults to `120000`, accepts `0` for an immediate snapshot, and is capped at `600000`.
+Confer keeps the 64 newest terminal deliveries per room and any older results that a wait or cancellation still needs. Without `delivery_ids`, Confer selects active deliveries first, then terminal deliveries, newest first in each group. The selection and order stay fixed for the call. Explicit IDs keep their order and duplicates. The tool requires `room_id` and the host-verified workspace root in `workspace`. `timeout_ms` defaults to `120000`, accepts `0` for an immediate snapshot, and is capped at `600000`.
 
 Output includes delivery status, final answer, error, and `resume_command`. Status is `queued`, `running`, `completed`, `failed`, `cancelled`, or `awaiting_answer`. A resume command enters the workspace and opens the native session interactively. Cursor ACP sessions are separate from CLI chats and return no command. Do not resume while that seat has queued or running deliveries: two processes can write the same session. Thinking, token deltas, and intermediate tool events are excluded. A timeout returns current results without cancellation. `cancelled` is terminal. `answer_incomplete: true` marks a partial answer.
 
-For a Codex or Cursor question, Confer stops the native turn through native cancellation and returns the question in `question`. After a clean question-triggered stop, `awaiting_answer` is terminal; `completed` is true. Caller cancellation stays `cancelled`. The host must supply an answer as a new message to the same seat. No native question request remains open. Confer neither fabricates an answer nor skips the question. Failed cleanup preserves the question and error and can leave uncertainty. Questions are lost on MCP exit.
+For a Codex or Cursor question, Confer stops the native turn through native cancellation and returns the question in `question`. A clean stop returns `awaiting_answer` and sets `completed` to true. Text before the question stays complete. Caller cancellation stays `cancelled`. The host must supply an answer as a new message to the same seat. No native question request remains open. Confer neither fabricates an answer nor skips the question. If cleanup fails without caller cancellation, Confer returns `failed` with the question and error. Questions are lost on MCP exit.
 
 Input accepts an optional `full_output` boolean that defaults to `false`. When `full_output` is `false` and serialized output exceeds 8,800 UTF-8 bytes, Confer allocates space across variable fields with water-filling. Short answers and short errors keep their full text, while longer answers, errors, or oversized questions fold from head and tail. Folded deliveries set `output_folded` to `true` without changing `answer_incomplete`, and include a recovery hint with the folded UTF-8 byte count. If fixed metadata across many deliveries exceeds the budget, Confer keeps leading entries and sets `omitted_deliveries`. When `full_output` is `true`, `wait_output` skips terminal sanitization and folding and returns lossless in-memory output.
 
 ## CLI surface
 
-The CLI exists to serve and install the MCP and bundled Skill:
+The CLI manages the MCP server and the bundled Skill. It also shows local MCP processes and running seats.
 
 ```text
+confer status
 confer mcp
-confer mcp capabilities
+confer mcp capabilities [--format text|json]
 confer mcp install [--agent <id>]... [--dry-run] [--bin <path>]
 confer mcp uninstall [--agent <id>]... [--dry-run]
 confer skill install [--scope user|project] [--agent <id>]... [--dry-run] [--yes]
@@ -307,9 +311,11 @@ Every adapter must:
 - pass the selected model and reasoning effort when supported;
 - run in the room’s stored workspace root;
 - extract the final assistant answer from machine-readable output;
-- preserve stderr for actionable errors without leaking credentials, and return native failures without retry or fallback.
+- return native failures without retry or fallback.
 
-Confer owns the FIFO Queue above every adapter. Each queued delivery opens one ACP connection, runs one native agent process, and resumes the seat's recorded native session when one exists. Session history replay is excluded from the current answer. After a terminal response, Confer closes the connection and reaps its child. Without cancellation, native ACP, Codex, Devin, and Pi reap paths kill only the direct child if it remains alive after three seconds. They then wait for that child to exit. Claude and Antigravity bridges read through stdout EOF and wait for natural exit without this timeout. Process-group and descendant cleanup apply only to cancellation. The worker waits for the previous adapter and session persistence to return before it dispatches the next delivery. A tool timeout does not bypass that wait. Uncertain native work can remain unconfirmed after the adapter returns. There is no idle process pool.
+Confer redacts known secret values from formatted adapter errors and `stderr`. It uses values from its process environment and local Rx credential stores.
+
+Confer owns the FIFO Queue above every adapter. Each queued delivery opens one ACP connection, runs one native agent process, and resumes the seat's recorded native session when one exists. Session history replay is excluded from the current answer. After a terminal response, Confer closes the connection and reaps its child. Without cancellation, native ACP, Codex, Devin, and Pi reap paths kill only the direct child if it remains alive after three seconds. They then wait for that child to exit. Claude and Antigravity wait for natural exit. After direct child exit, Claude, Antigravity, and Devin drain `stdout` for up to 250 ms. A descendant that inherits the pipe cannot hold the seat lease open. Caller cancellation triggers descendant cleanup. A question alone starts a three-second grace period before forced termination. The worker waits for the previous adapter and session persistence to return before it dispatches the next delivery. A tool timeout does not bypass that wait. Uncertain native work can remain unconfirmed after the adapter returns. There is no idle process pool.
 
 Pi stores sessions in its native session directory. Confer records the session ID once Pi writes the session file. Subsequent deliveries and the interactive resume command use `pi --session <id>` in the room workspace. When `PI_CODING_AGENT_DIR` is set, the interactive command includes the absolute configuration path via `--agent-dir`. Confer checks the restored ID and requires a nonempty history before it sends a follow-up. The Pi bridge waits for `agent_settled` and returns only text from the last completed assistant message. An extension dialog that requires user input stops delivery without an automatic answer.
 

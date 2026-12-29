@@ -1,3 +1,4 @@
+use super::tests::delivery;
 use super::*;
 use crate::mcp::api::{ClearUncertainDeliveryArgs, SendMessageArgs};
 use crate::test_support::{room, seat};
@@ -62,6 +63,13 @@ while :; do sleep 1; done
     };
     let receipt = server.send_message_inner(send()).await.unwrap();
     let id = receipt.deliveries[0].delivery_id.clone();
+    let retire = crate::mcp::api::RetireSeatArgs {
+        workspace: workspace.clone(),
+        room_id: "room-1".into(),
+        seat: "worker".into(),
+    };
+    let error = server.retire_seat_inner(retire).await.unwrap_err();
+    assert!(error.to_string().starts_with("seat_busy:"));
     tokio::time::timeout(Duration::from_secs(5), async {
         while !directory.join("started").exists() {
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -258,4 +266,33 @@ for line in sys.stdin:
             agent.id()
         );
     }
+}
+
+#[test]
+fn room_history_keeps_active_work_and_the_latest_terminal_results() {
+    let tracker = DeliveryTracker::new();
+    tracker.insert(delivery("z", DeliveryStatus::Running));
+    let waiting = tracker.targets("room-1", &[]).unwrap();
+    tracker.insert(delivery("active", DeliveryStatus::Queued));
+    tracker.set_failed("z", "failed".into());
+    for index in 0..70 {
+        tracker.insert(delivery(&index.to_string(), DeliveryStatus::Completed));
+    }
+    assert_eq!(waiting.snapshots().len(), 1);
+    assert_eq!(waiting.snapshots()[0].status, DeliveryStatus::Failed);
+    drop(waiting);
+    let states = tracker.snapshots("room-1", &[]).unwrap();
+    assert_eq!(states.len(), 65);
+    assert_eq!(states[0].delivery_id, "active");
+    assert_eq!(states[1].delivery_id, "69");
+    assert_eq!(states[64].delivery_id, "6");
+}
+
+pub(super) fn assert_clean_late_completion(tracker: &DeliveryTracker) {
+    let late = &mut tracker.snapshots("room-1", &["late".into()]).unwrap()[0];
+    finish_delivery(late, None, None, None, Some("done".into()));
+    assert_eq!(late.status, DeliveryStatus::Completed);
+    assert!(late.error.is_none());
+    assert!(!late.cancellation.is_uncertain());
+    assert!(!late.previous_delivery_uncertain);
 }

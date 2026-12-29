@@ -51,17 +51,19 @@ impl WorkerProbe {
 
 #[derive(Clone)]
 struct DeliveryTracker {
-    states: watch::Sender<HashMap<String, DeliveryState>>,
+    states: watch::Sender<state::History>,
+    seq: Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl DeliveryTracker {
     fn new() -> Self {
         Self {
             states: watch::channel(HashMap::new()).0,
+            seq: Default::default(),
         }
     }
 
-    fn subscribe(&self) -> watch::Receiver<HashMap<String, DeliveryState>> {
+    fn subscribe(&self) -> watch::Receiver<state::History> {
         self.states.subscribe()
     }
 
@@ -72,16 +74,24 @@ impl DeliveryTracker {
 
     fn insert(&self, delivery: DeliveryState) {
         self.states.send_modify(|states| {
-            states.insert(delivery.delivery_id.clone(), delivery);
+            let seq = self.seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let room = delivery.room_id.clone();
+            let id = Arc::from(delivery.delivery_id.as_str());
+            states.insert(id, state::Tracked { seq, delivery });
+            state::evict(states, &room);
         });
     }
 
     fn update(&self, delivery_id: &str, update: impl FnOnce(&mut DeliveryState)) {
         self.states.send_if_modified(|states| {
-            let Some(delivery) = states.get_mut(delivery_id) else {
+            let Some(item) = states.get_mut(delivery_id) else {
                 return false;
             };
-            update(delivery);
+            update(&mut item.delivery);
+            if item.delivery.terminal() {
+                let room = item.delivery.room_id.clone();
+                state::evict(states, &room);
+            }
             true
         });
     }
@@ -149,35 +159,40 @@ impl DeliveryTracker {
         });
     }
 
-    fn snapshots(&self, room_id: &str, requested: &[String]) -> Result<Vec<DeliveryState>> {
+    fn targets(&self, room_id: &str, requested: &[String]) -> Result<state::Targets<'_>> {
         let map = self.states.borrow();
+        let mut ids = Vec::new();
         if requested.is_empty() {
-            let mut deliveries = map
-                .values()
-                .filter(|delivery| delivery.room_id == room_id)
-                .cloned()
-                .collect::<Vec<_>>();
-            deliveries.sort_by(|left, right| left.delivery_id.cmp(&right.delivery_id));
-            return Ok(deliveries);
+            ids = state::ordered(&map, room_id);
         }
-        let mut deliveries = Vec::new();
         for id in requested {
-            let delivery = map
-                .get(id)
-                .filter(|delivery| delivery.room_id == room_id)
-                .cloned()
+            let (key, _) = map
+                .get_key_value(id.as_str())
+                .filter(|(_, item)| item.delivery.room_id == room_id)
                 .with_context(|| format!("delivery '{id}' is unknown in room '{room_id}'"))?;
-            deliveries.push(delivery);
+            ids.push(key.clone());
         }
-        Ok(deliveries)
+        Ok(state::Targets {
+            tracker: self,
+            room: room_id.to_owned(),
+            ids,
+        })
+    }
+
+    #[cfg(test)]
+    fn snapshots(&self, room_id: &str, requested: &[String]) -> Result<Vec<DeliveryState>> {
+        Ok(self.targets(room_id, requested)?.snapshots())
     }
 }
+
+type Worker = mpsc::UnboundedSender<QueuedDelivery>;
+type Workers = HashMap<String, Worker>;
 
 #[derive(Clone)]
 pub(super) struct DeliveryRuntime {
     pub(super) activity: Option<Arc<crate::mcp::activity::Instance>>,
     deliveries: DeliveryTracker,
-    workers: Arc<Mutex<HashMap<String, mpsc::UnboundedSender<QueuedDelivery>>>>,
+    workers: Arc<Mutex<Workers>>,
 }
 
 impl DeliveryRuntime {
@@ -189,11 +204,20 @@ impl DeliveryRuntime {
         }
     }
 
-    pub(super) async fn stop_seat(&self, room_id: &str, seat_id: &str) {
-        self.workers
-            .lock()
-            .await
-            .remove(&seat_key(room_id, seat_id));
+    pub(super) async fn reserve_retirement(
+        &self,
+        room: &str,
+        seat: &str,
+    ) -> Result<impl Drop + '_> {
+        let mut workers = self.workers.lock().await;
+        if self.deliveries.states.borrow().values().any(|item| {
+            let delivery = &item.delivery;
+            delivery.room_id == room && delivery.seat_id == seat && !delivery.terminal()
+        }) {
+            bail!("seat_busy: seat '{seat}' has pending work");
+        }
+        workers.remove(&seat_key(room, seat));
+        Ok(workers)
     }
 
     #[cfg(test)]
@@ -227,11 +251,7 @@ impl ConferMcp {
     ) -> Result<super::api::RoomOutput> {
         let workspace = canonical_workspace(&args.workspace)?;
         let room = self.store.room_for_workspace(&args.room_id, &workspace)?;
-        let seat = room
-            .seats
-            .iter()
-            .find(|seat| seat.id == args.seat || seat.name == args.seat)
-            .with_context(|| format!("unknown seat '{}' in room '{}'", args.seat, room.id))?;
+        let seat = ConferMcp::resolve_seat(&room, &args.seat)?;
         let lease = self.store.try_acquire_seat_lease(&room.id, &seat.id)?;
         if let Some(id) = seat_dispatch_id(&lease)? {
             if id != args.delivery_id {
@@ -258,11 +278,12 @@ impl ConferMcp {
             bail!("message must not be empty");
         }
         let workspace = canonical_workspace(&args.workspace)?;
+        let mut workers = self.runtime.workers.lock().await;
         let room = self.store.room_for_workspace(&args.room_id, &workspace)?;
         let seats = resolve_recipients(&room, &args.recipients)?;
         let mut receipts = Vec::new();
         for seat in seats {
-            receipts.push(self.enqueue_delivery(&room, seat, &args.message).await);
+            receipts.push(self.enqueue_delivery(&room, seat, &args.message, &mut workers));
         }
         Ok(SendMessageOutput {
             room_id: room.id,
@@ -270,11 +291,12 @@ impl ConferMcp {
         })
     }
 
-    async fn enqueue_delivery(
+    fn enqueue_delivery(
         &self,
         room: &RoomRecord,
         seat: &SeatRecord,
         message: &str,
+        workers: &mut Workers,
     ) -> SendReceipt {
         let readiness = adapters::check_readiness(seat.agent);
         let mut error = (!readiness.locally_ready).then(|| {
@@ -327,7 +349,7 @@ impl ConferMcp {
                 workspace: PathBuf::from(&room.workspace),
                 cancellation,
             };
-            let sender = self.worker_sender(seat_key(&room.id, &seat.id)).await;
+            let sender = self.worker_sender(workers, seat_key(&room.id, &seat.id));
             if sender.send(queued).is_err() {
                 let failure = format!("queue worker for seat '{}' stopped", seat.name);
                 self.runtime
@@ -349,8 +371,7 @@ impl ConferMcp {
         }
     }
 
-    async fn worker_sender(&self, key: String) -> mpsc::UnboundedSender<QueuedDelivery> {
-        let mut workers = self.runtime.workers.lock().await;
+    fn worker_sender(&self, workers: &mut Workers, key: String) -> Worker {
         if let Some(sender) = workers.get(&key)
             && !sender.is_closed()
         {
@@ -377,39 +398,25 @@ impl ConferMcp {
         let workspace = canonical_workspace(&args.workspace)?;
         self.store.room_for_workspace(&args.room_id, &workspace)?;
         let mut updates = self.runtime.deliveries.subscribe();
-        let deliveries = self
-            .runtime
-            .deliveries
-            .snapshots(&args.room_id, &args.delivery_ids)?;
-        for delivery in deliveries {
-            self.runtime.deliveries.cancel(&delivery.delivery_id);
+        let tracker = &self.runtime.deliveries;
+        let targets = tracker.targets(&args.room_id, &args.delivery_ids)?;
+        for id in &targets.ids {
+            tracker.cancel(id);
         }
         let deadline = tokio::time::Instant::now() + Duration::from_millis(CANCEL_WAIT_MS);
         loop {
-            let mut deliveries = self
-                .runtime
-                .deliveries
-                .snapshots(&args.room_id, &args.delivery_ids)?;
-            let mut completed = deliveries_completed(&deliveries);
-            let mut timed_out = !completed && tokio::time::Instant::now() >= deadline;
+            let mut deliveries = targets.snapshots();
+            let completed = deliveries_completed(&deliveries);
+            let timed_out = !completed && tokio::time::Instant::now() >= deadline;
             if timed_out {
                 for delivery in deliveries
                     .iter_mut()
                     .filter(|delivery| !delivery.terminal())
                 {
-                    let id = delivery.delivery_id.clone();
-                    self.runtime.deliveries.update(&id, |state| {
-                        if !state.terminal() {
-                            state.previous_delivery_uncertain = true;
-                            state.uncertain_delivery_id = Some(id.clone());
-                            state.cancellation.mark_uncertain();
-                            state.error = Some("cancellation cleanup did not finish within 8s; native work is uncertain".into());
-                        }
-                        *delivery = state.clone();
-                    });
+                    delivery.previous_delivery_uncertain = true;
+                    delivery.uncertain_delivery_id = Some(delivery.delivery_id.clone());
+                    delivery.error = Some("Delivery cleanup exceeded 8 seconds.".into());
                 }
-                completed = deliveries_completed(&deliveries);
-                timed_out = !completed;
             }
             if completed || timed_out {
                 return Ok(WaitOutput {
@@ -432,11 +439,10 @@ impl ConferMcp {
         let timeout_ms = args.timeout_ms.unwrap_or(DEFAULT_WAIT_MS).min(MAX_WAIT_MS);
         let deadline = tokio::time::Instant::now() + Duration::from_millis(timeout_ms);
         let mut updates = self.runtime.deliveries.subscribe();
+        let tracker = &self.runtime.deliveries;
+        let targets = tracker.targets(&args.room_id, &args.delivery_ids)?;
         loop {
-            let deliveries = self
-                .runtime
-                .deliveries
-                .snapshots(&args.room_id, &args.delivery_ids)?;
+            let deliveries = targets.snapshots();
             let empty = args.delivery_ids.is_empty() && deliveries.is_empty();
             let completed = deliveries_completed(&deliveries);
             let timed_out = !empty && !completed && tokio::time::Instant::now() >= deadline;
@@ -498,11 +504,7 @@ fn resolve_recipients<'a>(
     let mut seen = HashSet::new();
     let mut seats = Vec::new();
     for recipient in recipients {
-        let seat = room
-            .seats
-            .iter()
-            .find(|seat| seat.id == *recipient || seat.name == *recipient)
-            .with_context(|| format!("unknown seat '{recipient}' in room '{}'", room.id))?;
+        let seat = ConferMcp::resolve_seat(room, recipient)?;
         if seat.status == SeatStatus::Retired {
             bail!("seat '{}' is retired", seat.name);
         }
