@@ -1,4 +1,4 @@
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ffi::{OsStr, OsString};
@@ -29,20 +29,7 @@ struct RxAgentInstallState {
 }
 
 pub(crate) fn resolve_rx_home(rx_home: Option<OsString>, home: Option<PathBuf>) -> Result<PathBuf> {
-    match rx_home.filter(|value| !value.is_empty()) {
-        Some(dir) => {
-            let dir = PathBuf::from(dir);
-            if dir.is_absolute() {
-                Ok(dir)
-            } else {
-                let cwd = std::env::current_dir().context("cannot determine current directory")?;
-                Ok(cwd.join(dir))
-            }
-        }
-        None => home
-            .map(|home| home.join(".rx"))
-            .context("cannot determine home directory"),
-    }
+    super::readiness::resolve_agent_home(rx_home, home, ".rx")
 }
 
 pub(super) fn rx_agent_installed(rxa_executable: &Path, home: Option<&Path>) -> bool {
@@ -363,9 +350,7 @@ fn launcher_provider_ready(
 }
 
 fn rx_native_ready(rx_home: &Path, env_map: &HashMap<String, String>) -> bool {
-    if auth_json_providers(&rx_home.join("auth.json"))
-        .is_some_and(|providers| !providers.is_empty())
-    {
+    if auth_json_providers(&rx_home.join("auth.json")).is_some() {
         return true;
     }
     let model = env_map
@@ -420,7 +405,9 @@ fn auth_json_providers(path: &Path) -> Option<BTreeSet<String>> {
     let map = value.as_object()?;
     let mut providers = BTreeSet::new();
     for (id, entry) in map {
-        let obj = entry.as_object()?;
+        let Some(obj) = entry.as_object() else {
+            continue;
+        };
         match obj.get("type").and_then(serde_json::Value::as_str) {
             Some("api_key") => {
                 let key_ok = obj
@@ -430,7 +417,7 @@ fn auth_json_providers(path: &Path) -> Option<BTreeSet<String>> {
                     .get("env")
                     .map(|v| v.as_object().is_some_and(|m| !m.is_empty()));
                 if matches!(key_ok, Some(false)) || matches!(env_ok, Some(false)) {
-                    return None;
+                    continue;
                 }
                 if key_ok == Some(true) || env_ok == Some(true) {
                     providers.insert(id.clone());
@@ -444,14 +431,14 @@ fn auth_json_providers(path: &Path) -> Option<BTreeSet<String>> {
                     || !obj.get("refresh").is_some_and(serde_json::Value::is_string)
                     || !obj.get("expires").is_some_and(serde_json::Value::is_number)
                 {
-                    return None;
+                    continue;
                 }
                 providers.insert(id.clone());
             }
-            _ => return None,
+            _ => continue,
         }
     }
-    Some(providers)
+    (!providers.is_empty()).then_some(providers)
 }
 
 fn config_json_model(path: &Path) -> Option<String> {
@@ -499,4 +486,32 @@ fn is_stable_version(version: &str) -> bool {
 
 fn all_ascii_digits(value: &str) -> bool {
     !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+#[cfg(test)]
+#[test]
+fn rx_keeps_valid_providers_in_a_mixed_auth_store() {
+    let directory = tempfile::tempdir().unwrap();
+    let home = directory.path();
+    let auth = home.join("auth.json");
+    let ready = || rx_has_credentials_with(home, Some("~".into()), []);
+    let mut providers = serde_json::json!({
+        "scalar": false,
+        "empty-key": {"type": "api_key", "key": ""},
+        "empty-env": {"type": "api_key", "env": {}},
+        "incomplete": {"type": "oauth", "access": "fixture"},
+        "unknown": {"type": "future"}
+    });
+    std::fs::write(&auth, providers.to_string()).unwrap();
+    assert!(!ready());
+    providers["valid"] = serde_json::json!({"type": "api_key", "key": "fixture"});
+    std::fs::write(&auth, providers.to_string()).unwrap();
+    assert!(ready());
+    let redacted = super::process::redact_secrets_with(
+        "provider rejected fixture",
+        Some(home),
+        Some("~/".into()),
+        [],
+    );
+    assert_eq!(redacted, "provider rejected [REDACTED]");
 }

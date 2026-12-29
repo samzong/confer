@@ -135,7 +135,7 @@ pub(crate) fn resume_command(
     let session = shell_quote(session_id);
     let resume = match agent {
         AgentKind::Claude => format!("claude --resume {session}"),
-        AgentKind::Codex => format!("codex resume {session}"),
+        AgentKind::Codex => format!("codex resume -- {session}"),
         AgentKind::Grok => format!("grok --resume {session}"),
         AgentKind::Agy => format!("agy --conversation {session}"),
         AgentKind::Copilot => format!("copilot --resume={session}"),
@@ -159,6 +159,7 @@ pub(crate) fn resume_command(
 
 fn shell_quote(value: &str) -> String {
     let plain = !value.is_empty()
+        && !value.starts_with('=')
         && value
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "/._-+@%:,=".contains(c));

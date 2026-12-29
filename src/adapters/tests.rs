@@ -514,11 +514,15 @@ fn shell_quote_survives_shell_parsing() {
         .output()
         .unwrap();
     assert_eq!(printed.stdout, workspace.as_bytes());
+    assert_eq!(
+        super::resume_command(AgentKind::Codex, "/tmp", "=sh").as_deref(),
+        Some("cd /tmp && codex resume -- '=sh'")
+    );
     assert!(super::resume_command(AgentKind::Cursor, workspace, "session-1").is_none());
 }
 
 #[cfg(unix)]
-fn pi_invocation(workspace: &std::path::Path, script: &str) -> Invocation {
+pub(super) fn pi_invocation(workspace: &std::path::Path, script: &str) -> Invocation {
     use std::os::unix::fs::PermissionsExt;
 
     let executable = workspace.join("pi");

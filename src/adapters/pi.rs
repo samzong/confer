@@ -41,6 +41,33 @@ pub(super) fn model_parts(model: &str) -> Result<(&str, &str)> {
         .context("Pi requires a provider/model ID from pi --list-models")
 }
 
+#[derive(Default)]
+struct Session {
+    pending: Option<(String, PathBuf)>,
+    observed: Option<String>,
+}
+
+impl Session {
+    fn observe_saved(&mut self, invocation: &Invocation) -> Result<()> {
+        if let Some((id, path)) = &self.pending
+            && path.is_file()
+        {
+            let id = self.observed.insert(id.clone());
+            self.pending = None;
+            invocation.session_observer.observe(id)?;
+        }
+        Ok(())
+    }
+}
+
+fn rpc_error(message: &str, detail: &Value) -> String {
+    match detail {
+        Value::Null => message.to_owned(),
+        Value::String(text) => format!("{message}: {text}"),
+        _ => format!("{message}: {detail}"),
+    }
+}
+
 struct Connection {
     input: ChildStdin,
     output: Lines<BufReader<ChildStdout>>,
@@ -81,7 +108,9 @@ impl Connection {
         loop {
             let mut event = self.next().await?;
             if event["type"] == "response" && event["command"] == name {
-                ensure!(event["success"] == true, "Pi rejected {name}");
+                if event["success"] != true {
+                    bail!(rpc_error(&format!("Pi rejected {name}"), &event["error"]));
+                }
                 return Ok(event["data"].take());
             }
         }
@@ -160,7 +189,7 @@ impl Connection {
         &mut self,
         invocation: &Invocation,
         prompt: &str,
-        session: &mut Option<String>,
+        session: &mut Session,
     ) -> Result<String> {
         let state = self.prepare(invocation).await?;
         let id = state["sessionId"]
@@ -181,21 +210,18 @@ impl Connection {
         );
         self.send(&json!({"type":"prompt","message":prompt}))
             .await?;
+        session.pending = Some((id.to_owned(), path.to_owned()));
         let mut started = false;
         let mut settled = false;
         let mut last = Value::Null;
         while !started || !settled {
             let mut event = self.next().await?;
-            if session.is_none() && path.is_file() {
-                *session = Some(id.to_owned());
-                invocation.session_observer.observe(id)?;
-            }
+            session.observe_saved(invocation)?;
             match event["type"].as_str() {
                 Some("response") if event["command"] == "prompt" => {
-                    ensure!(
-                        event["success"] == true && event["data"]["disposition"] == "started",
-                        "Pi did not start the prompt"
-                    );
+                    if event["success"] != true || event["data"]["disposition"] != "started" {
+                        bail!(rpc_error("Pi did not start the prompt", &event["error"]));
+                    }
                     started = true;
                 }
                 Some("message_end") if event["message"]["role"] == "assistant" => {
@@ -208,12 +234,15 @@ impl Connection {
                 _ => {}
             }
         }
-        ensure!(session.is_some(), "Pi did not save its session");
+        ensure!(session.observed.is_some(), "Pi did not save its session");
         match last["stopReason"].as_str() {
             Some("stop") => {}
             Some("length") => bail!("Pi reached the response length limit"),
             Some("error") => {
-                bail!("Pi reported a model error. Inspect the Pi session for details.")
+                bail!(rpc_error(
+                    "Pi reported a model error",
+                    &last["errorMessage"]
+                ))
             }
             _ => bail!("Pi did not complete the assistant response"),
         }
@@ -249,7 +278,7 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
         Ok(dir) => dir,
         Err(error) => return AdapterOutput::failed(error.to_string()),
     };
-    command.env("PI_CODING_AGENT_DIR", dir);
+    command.env("PI_CODING_AGENT_DIR", &dir);
     if let Some(id) = &invocation.native_session_id {
         if uuid::Uuid::parse_str(id).is_err() {
             return AdapterOutput::failed("invalid saved Pi session ID".into());
@@ -264,40 +293,97 @@ pub(super) async fn run(invocation: Invocation, prompt: &str) -> AdapterOutput {
         input: child.stdin.take().expect("piped stdin"),
         output: BufReader::new(child.stdout.take().expect("piped stdout")).lines(),
     };
-    let mut session = None;
+    let mut session = Session::default();
     let result = tokio::select! {
         biased;
         _ = invocation.cancellation.cancelled() => Err(anyhow::anyhow!("Pi delivery cancelled")),
         result = connection.execute(&invocation, prompt, &mut session) => result,
     };
     drop(connection.input);
-    let status = if result.is_err() {
-        if process::terminate(&mut child).await.is_err() {
-            invocation.cancellation.mark_uncertain();
+    let status = tokio::select! {
+        biased;
+        _ = invocation.cancellation.cancelled() => {
+            let terminated = process::terminate(&mut child).await;
+            let reaped = process::wait_after_kill(&mut child).await;
+            terminated.and(reaped).map(Some)
         }
-        process::wait_after_kill(&mut child).await.map(Some)
-    } else {
-        process::reap_with_cancellation(&mut child, &invocation.cancellation).await
+        status = tokio::time::timeout(std::time::Duration::from_secs(6), process::reap(&mut child)) => {
+            status.unwrap_or_else(|_| Err(std::io::ErrorKind::TimedOut.into()))
+        }
     };
     if status.is_err() {
         invocation.cancellation.mark_uncertain();
     }
-    let diagnostics = stderr.finish().await;
-    let result = result.map_err(|error| {
-        let log = String::from_utf8_lossy(&diagnostics);
-        if log.contains("No session found matching") {
-            error.context("Pi could not find the saved session")
-        } else if log.contains("Unknown option") || log.contains("Unknown argument") {
-            error.context("This Pi CLI does not support the requested options")
-        } else {
-            error
-        }
-    });
+    let result = match session.observe_saved(&invocation) {
+        Ok(()) => result,
+        Err(error) => match result {
+            Ok(_) => Err(error),
+            Err(cause) => Err(cause.context(error)),
+        },
+    };
     let result = result.and_then(|answer| {
         if let Some(status) = status? {
             ensure!(status.success(), "Pi exited with {status}");
         }
         Ok(answer)
     });
-    AdapterOutput::from_result(session, result.map_err(|e| format!("{e:#}")))
+    let diagnostics = stderr.finish().await;
+    let result = result.map_err(|error| {
+        let log = String::from_utf8_lossy(&diagnostics);
+        let error = if log.contains("No session found matching") {
+            error.context("Pi could not find the saved session")
+        } else if log.contains("Unknown option") || log.contains("Unknown argument") {
+            error.context("This Pi CLI does not support the requested options")
+        } else {
+            error
+        };
+        let message = format!("{error:#}\n{}", log.trim());
+        let redacted = process::redact_secrets_with(
+            message.trim(),
+            None,
+            Some(dir.into_os_string()),
+            std::iter::empty(),
+        );
+        process::truncate(&process::redact_secrets(&redacted))
+    });
+    AdapterOutput::from_result(session.observed, result)
+}
+
+#[cfg(all(test, unix))]
+#[tokio::test]
+async fn pi_observes_a_saved_session_once_even_if_the_observer_fails() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    for event in [
+        r#"{"type":"extension_ui_request","method":"input"}"#,
+        r#"{"type":"response","command":"prompt","success":false}"#,
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let script = format!(
+            r#"
+read -r line
+printf '{{"type":"response","command":"get_state","success":true,"data":{{"sessionId":"11111111-1111-4111-8111-111111111111","sessionFile":"%s/session.jsonl","model":{{"provider":"local","id":"model"}}}}}}\n' "$PWD"
+read -r line || exit 1
+touch session.jsonl
+printf '%s\n' '{event}'
+"#
+        );
+        let mut request = super::tests::pi_invocation(directory.path(), &script);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let count = calls.clone();
+        request.session_observer = super::SessionObserver::new(move |_| {
+            count.fetch_add(1, Ordering::SeqCst);
+            anyhow::bail!("persistence failed")
+        });
+        let cancellation = request.cancellation.clone();
+        let output = super::run(request).await;
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            output.observed_session_id.as_deref(),
+            Some("11111111-1111-4111-8111-111111111111")
+        );
+        assert!(output.error.unwrap().contains("persistence failed"));
+        assert!(!cancellation.is_uncertain());
+    }
 }
