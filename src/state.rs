@@ -100,7 +100,9 @@ impl StateStore {
             .ok()
             .and_then(|path| File::open(path).ok())?;
         lease.try_lock_shared().ok()?;
-        seat_dispatch_id(&lease).ok().flatten()
+        let delivery = seat_dispatch_id(&lease);
+        let _ = lease.unlock();
+        delivery.ok().flatten()
     }
 
     #[cfg(test)]
@@ -219,18 +221,41 @@ pub(crate) fn canonical_workspace(path: &Path) -> Result<PathBuf> {
     Ok(workspace)
 }
 
+pub(crate) fn scrub_git_env(cmd: &mut Command) {
+    for name in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_COMMON_DIR",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_IMPLICIT_WORK_TREE",
+        "GIT_GRAFT_FILE",
+        "GIT_PREFIX",
+        "GIT_SHALLOW_FILE",
+        "GIT_REPLACE_REF_BASE",
+        "GIT_CEILING_DIRECTORIES",
+    ] {
+        cmd.env_remove(name);
+    }
+}
+
 pub(crate) fn normalize_workspace(path: &Path) -> Result<PathBuf> {
     let workspace = canonical_workspace(path)?;
-    let output = Command::new("git")
+    let mut git = Command::new("git");
+    scrub_git_env(&mut git);
+    let output = git
         .arg("-C")
         .arg(&workspace)
         .args(["rev-parse", "--show-toplevel"])
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
         .output();
     let candidate = match output {
         Ok(output) if output.status.success() => {
-            let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            let path = String::from_utf8_lossy(&output.stdout);
+            let path = path
+                .strip_suffix("\r\n")
+                .or_else(|| path.strip_suffix('\n'))
+                .unwrap_or(&path);
             if path.is_empty() {
                 workspace
             } else {

@@ -25,9 +25,9 @@ check: audit ## Full quality gate — dependency audit, format, lint, test
 	@printf '\n$(BOLD)[2/4] Checking format$(RESET)\n'
 	$(CARGO) fmt --all -- --check
 	@printf '\n$(BOLD)[3/4] Running clippy$(RESET)\n'
-	$(CARGO) clippy --all-targets --all-features -- -D warnings
+	$(CARGO) clippy --locked --all-targets --all-features -- -D warnings
 	@printf '\n$(BOLD)[4/4] Running tests$(RESET)\n'
-	$(CARGO) test --all-targets --all-features
+	$(CARGO) test --locked --all-targets --all-features
 	@printf '\n$(GREEN)  ✓ All checks passed$(RESET)\n\n'
 
 audit: ## Check locked Rust dependencies for known vulnerabilities
@@ -38,10 +38,10 @@ fmt: ## Format code
 	$(CARGO) fmt --all
 
 lint: ## Run clippy
-	$(CARGO) clippy --all-targets --all-features -- -D warnings
+	$(CARGO) clippy --locked --all-targets --all-features -- -D warnings
 
 test: ## Run tests
-	$(CARGO) test --all-targets --all-features
+	$(CARGO) test --locked --all-targets --all-features
 
 # ── Install ──────────────────────────────────────────────────────────────────
 
