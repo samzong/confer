@@ -52,6 +52,7 @@ fn capabilities_expose_the_model_and_room_tools_and_sync_with_bundled_skill() {
             "model_preferences",
             "resolve_model",
             "retire_seat",
+            "roles",
             "send_message",
             "wait_output",
         ]

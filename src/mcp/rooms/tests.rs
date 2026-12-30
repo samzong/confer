@@ -52,6 +52,7 @@ fn automatic_seats_prefer_other_agents_and_repeat_with_unique_addresses() {
 fn unavailable_requested_agent_fails_even_when_an_alternative_is_ready() {
     for readiness in [vec![ready(AgentKind::Claude)], Vec::new()] {
         let request = SeatSpecInput {
+            role: None,
             agent: Some("cursor".into()),
             model: Some("cursor-model".into()),
             reasoning_effort: Some("high".into()),
@@ -67,6 +68,7 @@ fn unavailable_requested_agent_fails_even_when_an_alternative_is_ready() {
 fn added_seat_uses_a_unique_room_address() {
     let names = ["claude".to_string()].into_iter().collect();
     let request = SeatSpecInput {
+        role: None,
         agent: Some("claude".into()),
         model: None,
         reasoning_effort: None,
@@ -90,6 +92,7 @@ fn added_seat_uses_a_unique_room_address() {
 fn identical_configurations_create_separate_seats() {
     let requests = (0..2)
         .map(|_| SeatSpecInput {
+            role: None,
             agent: Some("claude".into()),
             model: Some("sonnet".into()),
             reasoning_effort: Some("high".into()),
@@ -125,6 +128,7 @@ fn model_or_effort_without_agent_is_rejected() {
         (Some("gpt-6-sol"), Some("medium")),
     ] {
         let request = SeatSpecInput {
+            role: None,
             agent: None,
             model: model.map(str::to_owned),
             reasoning_effort: effort.map(str::to_owned),
@@ -151,6 +155,7 @@ fn model_or_effort_without_agent_is_rejected() {
 #[test]
 fn blank_model_and_effort_are_unset() {
     let request = SeatSpecInput {
+        role: None,
         agent: None,
         model: Some("  ".into()),
         reasoning_effort: Some("".into()),
@@ -181,6 +186,7 @@ fn seat_selection_validates_the_final_agent_configuration() {
         (AgentKind::Rx, None, Some("none")),
     ] {
         let request = SeatSpecInput {
+            role: None,
             agent: Some(agent.id().into()),
             model: model.map(str::to_owned),
             reasoning_effort: effort.map(str::to_owned),
@@ -226,6 +232,7 @@ async fn retiring_seat_preserves_its_native_session() {
                     }))
                     .unwrap()
                 )
+                .await
                 .is_err()
         );
         assert!(

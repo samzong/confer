@@ -3,7 +3,7 @@ use anyhow::{Result, bail};
 use super::Invocation;
 use crate::types::AgentKind;
 
-pub(super) fn validate_argument(name: &str, value: &str) -> Result<()> {
+pub(crate) fn validate_argument(name: &str, value: &str) -> Result<()> {
     let argument = value.trim();
     if argument.is_empty() || argument.starts_with('-') || value.contains(char::is_control) {
         bail!("invalid {name}");

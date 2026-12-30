@@ -1,16 +1,18 @@
 mod identity;
 mod preferences;
+mod roles;
 
 use super::inline::{INLINE_MAX_BYTES, serialized_len};
 use crate::adapters::{
     catalog::{self, Route},
     validate_seat_config,
 };
-use anyhow::{Result, ensure};
+use anyhow::{Result, bail, ensure};
 use chrono::Utc;
 use identity::{Name, normalize};
 pub(super) use preferences::PreferencesArgs;
 use rmcp::schemars;
+pub(super) use roles::{Role, RolesArgs};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -62,6 +64,41 @@ pub(super) fn update(args: PreferencesArgs) -> Result<Value> {
     let full = args.full_output;
     let rules = preferences::apply(&preferences::path()?, args)?;
     bounded(json!({"preferences":rules}), "preferences", full)
+}
+
+pub(super) fn update_roles(args: RolesArgs) -> Result<Value> {
+    let full = args.full_output;
+    let items = roles::apply(&roles::path()?, args)?;
+    bounded(json!({"roles":items}), "roles", full)
+}
+
+pub(super) fn load_roles() -> Result<Vec<Role>> {
+    roles::load(&roles::path()?)
+}
+
+pub(super) async fn resolve_role_model(
+    role_name: &str,
+    model: &str,
+    reasoning_effort: Option<String>,
+) -> Result<(Option<String>, Option<String>, Option<String>)> {
+    let outcome = resolve(ResolveModelArgs {
+        model: model.to_owned(),
+        agent: None,
+        reasoning_effort,
+        include_quota: Some(false),
+        full_output: Some(true),
+    })
+    .await?;
+    let selected = &outcome["selected"];
+    if selected.is_null() {
+        let reason = outcome["reason"].as_str().unwrap_or("unavailable");
+        bail!("role '{role_name}' could not resolve model '{model}' ({reason})");
+    }
+    Ok((
+        selected["agent"].as_str().map(str::to_owned),
+        selected["model"].as_str().map(str::to_owned),
+        selected["reasoning_effort"].as_str().map(str::to_owned),
+    ))
 }
 
 async fn lookup(

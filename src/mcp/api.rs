@@ -12,6 +12,8 @@ use crate::types::{AgentKind, Readiness, RoomRecord, SeatStatus};
 #[serde(deny_unknown_fields)]
 pub(super) struct SeatSpecInput {
     #[serde(default)]
+    pub(super) role: Option<String>,
+    #[serde(default)]
     pub(super) agent: Option<String>,
     #[serde(default)]
     pub(super) model: Option<String>,

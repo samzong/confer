@@ -21,7 +21,7 @@ mod tests;
 use crate::types::AgentKind;
 pub(crate) use cancellation::Cancellation;
 use config::validate_invocation;
-pub(crate) use config::validate_seat_config;
+pub(crate) use config::{validate_argument, validate_seat_config};
 pub(crate) use pi::agent_dir as pi_agent_dir;
 #[cfg(all(test, unix))]
 use process::StderrCapture;
