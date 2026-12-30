@@ -302,3 +302,126 @@ fn native_alias_survives_short_ids_and_version_preferences() {
         json!({"agent":"claude","model":"claude-zinc-4-6"})
     );
 }
+
+#[test]
+fn role_presets_share_across_hosts_and_expand_into_seats() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    let workspace = home.join("repo");
+    fs::create_dir_all(home.join(".gemini/antigravity-cli")).unwrap();
+    fs::write(home.join(".gemini/antigravity-cli/settings.json"), "{}").unwrap();
+    fs::create_dir_all(&workspace).unwrap();
+    command(
+        home,
+        "agy",
+        r#"printf 'aurora-3-zinc-high\tAurora Zinc (High)\naurora-3-zinc-low\tAurora Zinc (Low)\n'"#,
+    );
+    command(home, "opencode", "echo pool/aurora-3-zinc");
+    let mut one = Host::new(home);
+    let mut two = Host::new(home);
+
+    for bad in [
+        json!({"action":"set","name":"*","instructions":"No"}),
+        json!({"action":"set","name":"empty"}),
+        json!({"action":"set","name":"effort-only","reasoning_effort":"high","instructions":"No"}),
+        json!({"action":"set","name":"bad-effort","agent":"opencode","reasoning_effort":"-flag"}),
+        json!({"action":"set","name":"big-model","agent":"opencode","model":"a".repeat(385)}),
+        json!({"action":"list","agent":"agy"}),
+        json!({"action":"clear","name":" * "}),
+    ] {
+        let res = one.rpc("tools/call", json!({"name":"roles","arguments":bad}));
+        assert_eq!(res["isError"], true, "{res}");
+    }
+    assert!(!home.join(".config/confer").exists());
+
+    one.call(
+        "model_preferences",
+        json!({"action":"set","model":"aurora","prefer":["agy"]}),
+    );
+    one.call(
+        "roles",
+        json!({
+            "action":"set",
+            "name":"Reviewer",
+            "model":"zinc",
+            "reasoning_effort":"high",
+            "instructions":"Keep the workspace read-only."
+        }),
+    );
+    one.call(
+        "roles",
+        json!({"action":"set","name":"architect","instructions":"Challenge assumptions."}),
+    );
+    assert_eq!(
+        two.call("roles", json!({"action":"list"}))["roles"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+
+    let low = two.call(
+        "resolve_model",
+        json!({"model":"zinc","agent":"agy","reasoning_effort":"low"}),
+    )["selected"]
+        .clone();
+    let created = two.call(
+        "create_room",
+        json!({
+            "workspace": workspace,
+            "host_agent": "agy",
+            "seats": [
+                {"role":" Reviewer ","instructions":"Focus on src/mcp."},
+                {"role":"reviewer","agent":"opencode"},
+                {"role":"reviewer","agent":low["agent"],"model":low["model"]}
+            ]
+        }),
+    );
+    assert!(created["error"].is_null(), "{created}");
+    let room_id = created["room"]["id"].as_str().unwrap().to_owned();
+    assert_eq!(created["room"]["seats"][0]["name"], "reviewer");
+    assert_eq!(created["room"]["seats"][0]["agent"], "agy");
+    assert_eq!(created["room"]["seats"][0]["model"], "aurora-3-zinc-high");
+    assert_eq!(created["room"]["seats"][1]["name"], "reviewer-2");
+    assert_eq!(created["room"]["seats"][1]["agent"], "opencode");
+    assert!(created["room"]["seats"][1]["model"].is_null());
+    assert!(created["room"]["seats"][1]["reasoning_effort"].is_null());
+    assert_eq!(created["room"]["seats"][2]["name"], "reviewer-3");
+    assert_eq!(created["room"]["seats"][2]["agent"], "agy");
+    assert_eq!(created["room"]["seats"][2]["model"], "aurora-3-zinc-low");
+    assert!(created["room"]["seats"][2]["reasoning_effort"].is_null());
+
+    let missing = two.rpc(
+        "tools/call",
+        json!({
+            "name":"add_seat",
+            "arguments":{"workspace":workspace,"room_id":room_id,"seat":{"role":"missing"}}
+        }),
+    );
+    assert_eq!(missing["isError"], true, "{missing}");
+
+    let added = two.call(
+        "add_seat",
+        json!({"workspace":workspace,"room_id":room_id,"seat":{"role":"architect"}}),
+    );
+    assert_eq!(added["room"]["seats"][3]["name"], "architect");
+    assert_eq!(added["room"]["seats"][3]["agent"], "opencode");
+
+    let stored: Value =
+        serde_json::from_slice(&fs::read(home.join(".local/state/confer/rooms.json")).unwrap())
+            .unwrap();
+    assert_eq!(
+        stored["rooms"][0]["seats"][0]["instructions"],
+        "Keep the workspace read-only.\n\nFocus on src/mcp."
+    );
+    assert_eq!(
+        stored["rooms"][0]["seats"][3]["instructions"],
+        "Challenge assumptions."
+    );
+
+    one.call("roles", json!({"action":"clear","name":"*"}));
+    assert_eq!(
+        two.call("roles", json!({"action":"list"}))["roles"],
+        json!([])
+    );
+}

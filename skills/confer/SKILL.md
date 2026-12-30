@@ -37,6 +37,14 @@ For a temporary rule, pass the verified `reset_at` of the exhausted route as `un
 
 Use `action: "clear"` with the stored model key to remove its rules. Add `temporary_only: true` to retain the permanent preference. For all scopes, use `model: "*"` only on explicit instruction. Confirm the resulting choice with `resolve_model`.
 
+### Role presets
+
+Confer ships with no built-in roles. Call `roles` with `action: "list"` to read saved presets before you pass `role` on a seat. If a role is not saved, select a locally ready agent and pass `agent` and `instructions`. Do not pass an unsaved `role` name. Do not interrupt a task to request role setup.
+
+Change roles only on explicit user instruction. Before you save a model role, call `resolve_model` to make sure that a local route exists. Save the role with `action: "set"`. Omit `agent` when the role must follow `model_preferences`, or set `agent` without `model` to track that agent CLI default. Leave both unset for an instruction-only role that can run on any locally ready agent.
+
+If the user asks for starter roles, call `list_models` and propose presets for locally ready agents. Common starter presets are `reviewer` (read-only adversarial review), `architect` (read-only design refutation), and `fast` (narrow lookup with command citations). Pass task-specific boundaries in `seat.instructions`, which Confer appends after the role instructions. Use `action: "clear"` with a role name or `*` only on explicit request.
+
 ### Choose seats
 
 When choices are open, select seats from the task:
@@ -96,8 +104,9 @@ When the host exposes Confer lazily, such as through `call_mcp_tool` with `Serve
 list_models({ query?: string, agent?: string, include_quota?: boolean, full_output?: boolean })
 resolve_model({ model: string, agent?: string, reasoning_effort?: string, include_quota?: boolean, full_output?: boolean })
 model_preferences({ action: "list" | "set" | "clear", model?: string, prefer?: string[], until?: string, temporary_only?: boolean, full_output?: boolean })
+roles({ action: "list" | "set" | "clear", name?: string, agent?: string, model?: string, reasoning_effort?: string, instructions?: string, full_output?: boolean })
 
-SeatSpec = { agent?: string, model?: string, reasoning_effort?: string, name?: string, instructions?: string }
+SeatSpec = { role?: string, agent?: string, model?: string, reasoning_effort?: string, name?: string, instructions?: string }
 
 create_room({ workspace: string, name?: string, target_size?: integer >= 1, host_agent?: string, seats?: SeatSpec[] })
 add_seat({ workspace: string, room_id: string, seat: SeatSpec })

@@ -98,13 +98,17 @@ fn validate(rule: &Preference) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn path() -> Result<PathBuf> {
+pub(super) fn config_dir() -> Result<PathBuf> {
     let dir = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .or_else(|| dirs::home_dir().map(|p| p.join(".config")))
         .context("cannot determine the user configuration directory")?;
-    Ok(dir.join("confer").join("model-preferences.json"))
+    Ok(dir.join("confer"))
+}
+
+pub(super) fn path() -> Result<PathBuf> {
+    Ok(config_dir()?.join("model-preferences.json"))
 }
 
 pub(super) fn load(path: &Path, now: DateTime<Utc>) -> Result<Vec<Preference>> {

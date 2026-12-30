@@ -68,6 +68,7 @@ Each external seat has these optional selection fields:
 
 ```json
 {
+  "role": "reviewer",
   "agent": "codex",
   "model": "gpt-5.6-sol",
   "reasoning_effort": "high",
@@ -76,7 +77,7 @@ Each external seat has these optional selection fields:
 }
 ```
 
-`name` is a room address, not a built-in role. `instructions` are visible only to that seat. Every delivery includes those stable instructions and the current message, including when resuming a session whose first prompt failed. A recorded native session ID does not imply that instructions were delivered. Confer generates a unique seat name when none is supplied.
+`role` references a user-defined preset from `roles`. Confer expands a preset when it creates the seat and stores the resolved fields. Later changes to that role affect new seats only. `name` is a room address, not a built-in role. `instructions` are visible only to that seat. Every delivery includes those stable instructions and the current message, including when resuming a session whose first prompt failed. A recorded native session ID does not imply that instructions were delivered. Confer generates a unique seat name when none is supplied.
 
 Rooms have no lifecycle status, automatic expiration, or garbage collection. A persisted room remains addressable by ID in its workspace. Starting a new room does not change or delete earlier rooms.
 
@@ -139,7 +140,7 @@ Each seat has a private native session, sees only addressed messages, and return
 
 ## MCP tools
 
-Confer exposes three user-level model tools and eight room tools. Only room calls require the verified `workspace`, except `list_rooms` with `scope: all`. Update callers and the bundled Skill together, restart MCP connections, and refresh schemas after upgrading. `target_size` excludes the host. Creation requires a target size or explicit seats. Unavailable choices fail without replacement. The room cache format and existing room workspaces are unchanged.
+Confer exposes three user-level model tools, one role preset tool, and eight room tools. Only room calls require the verified `workspace`, except `list_rooms` with `scope: all`. Update callers and the bundled Skill together, restart MCP connections, and refresh schemas after upgrading. `target_size` excludes the host. Creation requires a target size or explicit seats. Unavailable choices fail without replacement. The room cache format and existing room workspaces are unchanged.
 
 Exported tool schemas keep native JSON array and object types for nested parameters. At runtime, `seats`, `seat`, `recipients`, and `delivery_ids` accept either native JSON values or equivalent JSON strings from untyped MCP callers. When those fields receive booleans, `null`, unexpected scalars, or disallowed empty arrays, Confer returns a circuit-breaker parameter error. The error names the tool, the field path, and the received value type, and warns against unchanged retries. It also gives a concrete fallback such as single-target calls, `add_seat` loops, or JSON string encoding.
 
@@ -180,6 +181,16 @@ Only save a rule on explicit user instruction. A later entry in the order author
 Hosts share `$XDG_CONFIG_HOME/confer/model-preferences.json` (default `~/.config/confer/model-preferences.json`). A separate file lock serializes changes across processes. Each change reads the current file and replaces it atomically. Invalid data stops the operation. The room cache, credentials and native sessions remain separate.
 
 To test without a model call, start two `confer mcp` connections with the same temporary `XDG_CONFIG_HOME`. Use `list_models` to find a route. Set a family preference on one connection, then resolve a model on the other. Confirm the route and reason. Clear the family and confirm that the default returns.
+
+### `roles`
+
+Use this tool without a workspace to manage reusable seat presets. Pass `action: "list"` with an optional `name` filter to read saved roles. Pass `action: "set"` with `name` and at least one of `agent`, `model`, or `instructions`. Role names use 1 to 64 ASCII letters, digits, hyphens, or underscores, starting with a letter or digit.
+
+Save or delete roles only on explicit user instruction. When a role sets `model` without `agent`, seat creation resolves that model through `resolve_model` and active `model_preferences`. When a role omits both `agent` and `model`, seat creation selects a locally ready agent and prefers agents other than the host. A role that sets `reasoning_effort` must also set `agent` or `model`.
+
+Explicit seat fields override preset fields for one seat. If the seat overrides `agent` to a different agent, Confer drops the preset `model` and `reasoning_effort` unless the seat sets them. If the seat overrides `model` and omits `reasoning_effort`, or sets `reasoning_effort` to an empty string, Confer omits the preset `reasoning_effort`. When both the role and the seat specify `instructions`, Confer joins them with a blank line in role-then-seat order. When the seat omits `name`, Confer uses the role name as the base seat address. Unknown role names fail without changing room state.
+
+Pass `action: "clear"` with `name` to delete one role, or pass the literal `*` to clear all roles. Hosts share `$XDG_CONFIG_HOME/confer/roles.json` (default `~/.config/confer/roles.json`) under a separate file lock and atomic replacement. Invalid JSON stops the operation and leaves the file unchanged.
 
 ### `create_room`
 

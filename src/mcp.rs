@@ -22,7 +22,7 @@ use self::inline::{
     render_create_room, render_list_rooms, render_room_output, render_send_message,
     render_wait_output, structured_err, structured_ok,
 };
-use self::models::{ListModelsArgs, PreferencesArgs, ResolveModelArgs};
+use self::models::{ListModelsArgs, PreferencesArgs, ResolveModelArgs, RolesArgs};
 use crate::state::StateStore;
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]
@@ -143,7 +143,25 @@ impl ConferMcp {
     }
 
     #[tool(
-        description = "Create a multi-agent task room. Pass workspace as the actual current task's absolute directory. The returned workspace is normalized to its Git worktree root, or the canonical directory outside Git. Verify that root belongs to your task and use it for followup calls; never substitute another room's workspace to bypass a mismatch. target_size counts execution seats and excludes the host. Provide a positive target_size or at least one seat; there is no default count or fixed seat limit. Explicit seats are preserved and any remaining target positions are selected automatically, preferring agent types other than the host. This checks local readiness and seat configuration and creates logical seats; it never calls a model. A seat that sets model or reasoning_effort must also set agent; Confer never infers the agent from a model name. An explicitly requested unavailable agent fails the operation without changing room state; the caller decides whether to retry with another agent.",
+        description = "List, set, or clear this user's reusable seat role presets across workspaces. Only change roles on explicit user instruction. A role stores optional agent, model, reasoning_effort, and instructions under a user-chosen name. Omit agent on a role with model to resolve that model through model_preferences when creating a seat. Use name=* with action=clear only on an explicit request to clear every role.",
+        annotations(
+            title = "Roles",
+            read_only_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn roles(
+        &self,
+        Parameters(args): Parameters<RolesArgs>,
+    ) -> Result<CallToolResult, rmcp::ErrorData> {
+        Ok(models::update_roles(args)
+            .map(structured_ok)
+            .unwrap_or_else(structured_err))
+    }
+
+    #[tool(
+        description = "Create a multi-agent task room. Pass workspace as the actual current task's absolute directory. The returned workspace is normalized to its Git worktree root, or the canonical directory outside Git. Verify that root belongs to your task and use it for followup calls; never substitute another room's workspace to bypass a mismatch. target_size counts execution seats and excludes the host. Provide a positive target_size or at least one seat; there is no default count or fixed seat limit. A seat can reference a saved role preset and override individual fields; unknown roles fail without changing room state. Explicit seats are preserved and any remaining target positions are selected automatically, preferring agent types other than the host. This checks local readiness and seat configuration and creates logical seats; it never calls a model. Without a role that supplies agent or model, a seat that sets model or reasoning_effort must also set agent. An explicitly requested unavailable agent fails the operation without changing room state; the caller decides whether to retry with another agent.",
         annotations(
             title = "Create room",
             read_only_hint = false,
@@ -155,14 +173,14 @@ impl ConferMcp {
         &self,
         Parameters(args): Parameters<CreateRoomArgs>,
     ) -> Result<CallToolResult, rmcp::ErrorData> {
-        Ok(match self.create_room_inner(args) {
+        Ok(match self.create_room_inner(args).await {
             Ok(output) => structured_ok(render_create_room(output, None)),
             Err(error) => structured_err(error),
         })
     }
 
     #[tool(
-        description = "Add one private seat to a room. Pass the normalized workspace root already verified against your actual current task when creating or recovering the room. A different workspace is rejected; never substitute another room's workspace to bypass a mismatch. The seat starts a new native session on its first message. A seat that sets model or reasoning_effort must also set agent; Confer never infers the agent from a model name. An explicitly requested unavailable agent fails the operation without changing room state; the caller decides whether to retry with another agent.",
+        description = "Add one private seat to a room. Pass the normalized workspace root already verified against your actual current task when creating or recovering the room. A different workspace is rejected; never substitute another room's workspace to bypass a mismatch. The seat starts a new native session on its first message. The seat can reference a saved role preset and override individual fields; unknown roles fail without changing room state. Without a role that supplies agent or model, a seat that sets model or reasoning_effort must also set agent. An explicitly requested unavailable agent fails the operation without changing room state; the caller decides whether to retry with another agent.",
         annotations(
             title = "Add seat",
             read_only_hint = false,
@@ -174,7 +192,7 @@ impl ConferMcp {
         &self,
         Parameters(args): Parameters<AddSeatArgs>,
     ) -> Result<CallToolResult, rmcp::ErrorData> {
-        Ok(match self.add_seat_inner(args) {
+        Ok(match self.add_seat_inner(args).await {
             Ok(output) => {
                 let added_id = output.room.seats.last().map(|seat| seat.id.clone());
                 structured_ok(render_create_room(output, added_id.as_deref()))
@@ -317,7 +335,7 @@ fn server_config() -> ServerConfig {
     ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
         .with_server_info(Implementation::new("confer", env!("CARGO_PKG_VERSION")))
         .with_instructions(
-            "Confer provides local coding-agent execution through MCP. The caller manages task decomposition, room reuse, relays, and result acceptance. The host is not an execution seat. Use list_models for discovery and resolve_model before creating a named model seat. Only model_preferences changes personal routing defaults. Create rooms with target_size or explicit seats; automatic selection prefers agent types other than the host, and identical configurations may occupy multiple independent seats. Explicit unavailable agents fail without replacement. Seats receive only addressed messages and use per-seat FIFO queues.",
+            "Confer provides local coding-agent execution through MCP. The caller manages task decomposition, room reuse, relays, and result acceptance. The host is not an execution seat. Use list_models for discovery, resolve_model before creating a named model seat, and roles to inspect or manage saved seat presets. Only model_preferences and roles change personal defaults. Create rooms with target_size or explicit seats; automatic selection prefers agent types other than the host, and identical configurations may occupy multiple independent seats. Explicit unavailable agents and unknown roles fail without replacement. Seats receive only addressed messages and use per-seat FIFO queues.",
         )
 }
 

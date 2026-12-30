@@ -7,12 +7,13 @@ use super::api::{
     AddSeatArgs, AddSeatOutput, CreateRoomArgs, CreateRoomOutput, ListRoomsArgs, ListRoomsOutput,
     RetireSeatArgs, RoomOutput, RoomScope, SeatSpecInput, room_view, rooms_for_scope, timestamp,
 };
+use super::models;
 use crate::adapters;
 use crate::state::{canonical_workspace, normalize_workspace};
 use crate::types::{AgentKind, HostRecord, Readiness, RoomRecord, SeatRecord, SeatStatus};
 
 impl ConferMcp {
-    pub(super) fn create_room_inner(&self, args: CreateRoomArgs) -> Result<CreateRoomOutput> {
+    pub(super) async fn create_room_inner(&self, args: CreateRoomArgs) -> Result<CreateRoomOutput> {
         let workspace = normalize_workspace(&args.workspace)?;
         if args.target_size == Some(0) {
             bail!("target_size must be positive");
@@ -21,10 +22,11 @@ impl ConferMcp {
         if target_size == 0 {
             bail!("{}", super::input::empty_create_room_error());
         }
+        let expanded = expand_seat_roles(args.seats).await?;
         let readiness = adapters::readiness();
         let host_agent = detect_host_agent(args.host_agent.as_deref());
         let seats = select_seats(
-            args.seats,
+            expanded,
             target_size,
             host_agent.as_deref(),
             &readiness,
@@ -51,9 +53,11 @@ impl ConferMcp {
         })
     }
 
-    pub(super) fn add_seat_inner(&self, args: AddSeatArgs) -> Result<AddSeatOutput> {
+    pub(super) async fn add_seat_inner(&self, args: AddSeatArgs) -> Result<AddSeatOutput> {
         let workspace = canonical_workspace(&args.workspace)?;
         let workspace_text = workspace.to_string_lossy().into_owned();
+        self.store.room_for_workspace(&args.room_id, &workspace)?;
+        let expanded = expand_seat_roles(vec![args.seat]).await?;
         let readiness = adapters::readiness();
         let room = self.store.mutate(|state| {
             let room = state
@@ -69,7 +73,7 @@ impl ConferMcp {
                 .flat_map(|seat| [seat.id.clone(), seat.name.clone()])
                 .collect();
             room.seats.extend(select_seats(
-                vec![args.seat],
+                expanded,
                 1,
                 room.host.agent.as_deref(),
                 &readiness,
@@ -176,6 +180,98 @@ impl ConferMcp {
     }
 }
 
+async fn expand_seat_roles(requested: Vec<SeatSpecInput>) -> Result<Vec<SeatSpecInput>> {
+    if !requested.iter().any(|spec| {
+        spec.role
+            .as_deref()
+            .is_some_and(|role| !role.trim().is_empty())
+    }) {
+        return Ok(requested);
+    }
+    let roles = models::load_roles()?;
+    expand_seat_roles_with(requested, &roles).await
+}
+
+async fn expand_seat_roles_with(
+    requested: Vec<SeatSpecInput>,
+    roles: &[models::Role],
+) -> Result<Vec<SeatSpecInput>> {
+    let mut expanded = Vec::with_capacity(requested.len());
+    for mut spec in requested {
+        let Some(raw_role) = trimmed(spec.role.take()) else {
+            expanded.push(spec);
+            continue;
+        };
+        let key = raw_role.to_ascii_lowercase();
+        let Some(role) = roles.iter().find(|item| item.name == key) else {
+            let configured = if roles.is_empty() {
+                "none".to_owned()
+            } else {
+                roles
+                    .iter()
+                    .map(|item| item.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            bail!("unknown role '{raw_role}'; configured roles: {configured}");
+        };
+        let clear_effort = spec
+            .reasoning_effort
+            .as_deref()
+            .is_some_and(|value| value.trim().is_empty());
+        let spec_agent = trimmed(spec.agent);
+        let spec_model = trimmed(spec.model);
+        let spec_effort = trimmed(spec.reasoning_effort);
+        let inherited_effort = if clear_effort || spec_model.is_some() {
+            None
+        } else {
+            role.reasoning_effort.clone()
+        };
+        let (agent, model, reasoning_effort) = match spec_agent {
+            Some(explicit_agent) => {
+                let explicit_kind = AgentKind::parse(&explicit_agent)
+                    .with_context(|| format!("unsupported agent '{explicit_agent}'"))?;
+                let same_agent = role
+                    .agent
+                    .as_deref()
+                    .and_then(AgentKind::parse)
+                    .is_some_and(|kind| kind == explicit_kind);
+                let model = spec_model.or_else(|| same_agent.then(|| role.model.clone()).flatten());
+                let effort =
+                    spec_effort.or_else(|| same_agent.then(|| inherited_effort.clone()).flatten());
+                (Some(explicit_kind.id().to_owned()), model, effort)
+            }
+            None if role.agent.is_some() => (
+                role.agent.clone(),
+                spec_model.or_else(|| role.model.clone()),
+                spec_effort.or(inherited_effort),
+            ),
+            None if role.model.is_some() => {
+                let model_name = spec_model.as_deref().or(role.model.as_deref()).unwrap();
+                let effort = spec_effort.or(inherited_effort);
+                models::resolve_role_model(&role.name, model_name, effort).await?
+            }
+            None => (None, spec_model, spec_effort.or(inherited_effort)),
+        };
+        let spec_instructions = trimmed(spec.instructions);
+        let instructions = match (role.instructions.as_deref(), spec_instructions.as_deref()) {
+            (Some(base), Some(extra)) => Some(format!("{base}\n\n{extra}")),
+            (Some(base), None) => Some(base.to_owned()),
+            (None, Some(extra)) => Some(extra.to_owned()),
+            (None, None) => None,
+        };
+        expanded.push(SeatSpecInput {
+            role: Some(role.name.clone()),
+            agent,
+            model,
+            reasoning_effort,
+            name: spec.name,
+            instructions,
+        });
+    }
+    Ok(expanded)
+}
+
 fn select_seats(
     requested: Vec<SeatSpecInput>,
     count: usize,
@@ -203,14 +299,16 @@ fn select_seats(
             .transpose()?;
         let model = trimmed(spec.model);
         let reasoning_effort = trimmed(spec.reasoning_effort);
+        let seat_label = spec
+            .name
+            .as_deref()
+            .or(spec.role.as_deref())
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
         if requested_agent.is_none() && (model.is_some() || reasoning_effort.is_some()) {
             bail!(
                 "seat '{}' sets model or reasoning_effort without an agent",
-                spec.name
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|value| !value.is_empty())
-                    .unwrap_or("unnamed")
+                seat_label.unwrap_or("unnamed")
             );
         }
         let selected = match requested_agent {
@@ -224,7 +322,7 @@ fn select_seats(
                 bail!(
                     "agent '{}' for seat '{}' is not locally ready: {reason}",
                     agent.id(),
-                    spec.name.as_deref().unwrap_or(agent.id())
+                    seat_label.unwrap_or(agent.id())
                 );
             }
             None if preferred.is_empty() => {
@@ -232,6 +330,7 @@ fn select_seats(
             }
             None => preferred[index % preferred.len()],
         };
+        let role_base = trimmed(spec.role);
         let name = match trimmed(spec.name) {
             Some(name) if name == "*" => {
                 bail!("'*' is reserved for broadcast. Choose another seat name.");
@@ -241,7 +340,7 @@ fn select_seats(
             }
             Some(name) => name,
             None => {
-                let base = selected.id();
+                let base = role_base.as_deref().unwrap_or_else(|| selected.id());
                 let mut name = base.to_string();
                 let mut suffix = 2;
                 while addresses.contains(&name) {

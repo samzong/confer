@@ -8,9 +8,11 @@ The host manages tasks and relays; it is not an execution seat. Supply `target_s
 
 Every supported agent uses a private per-seat FIFO queue. Idle seats start promptly, busy seats preserve message order, and different seats may run concurrently.
 
-## Choose a model
+## Choose models and roles
 
 Ask your host to “list models”, “use Pi for Neon this time”, or “prefer Pi for Gemini”. The [Confer Skill](skills/confer/SKILL.md) uses the [model tools](docs/SPEC.md#list_models) to discover routes and explain the choice. Preferences apply across projects and hosts on this machine. Quota checks are optional. Existing seats keep their sessions.
+
+New users need no role configuration file to start. Ask your host to “save a reviewer role on Opus with high effort that forbids file edits” or “set up starter roles for my installed agents”. Saved [roles](docs/SPEC.md#roles) work across projects and hosts on this machine, and each seat can override any field for one task.
 
 ## Install
 
