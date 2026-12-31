@@ -18,21 +18,41 @@ ln -s <clone>/skills/duo <skills-root>/duo
 
 The link must sit next to `confer/` so `../confer/SKILL.md` resolves.
 
-## Install the related programs
+## Install the required programs
 
-Duo calls these programs. This directory does not include them. Install a program before you run a step that names it.
+Duo plus Lody needs two programs that this directory does not include. Install both before you use a worktree or merge a pull request. Lody is the host. This list does not install Lody again. `gmc` creates the Git worktree. `land` watches CI and merges an eligible pull request.
 
-1. Install [gmc](https://github.com/samzong/gmc) for Git worktrees with `brew install samzong/tap/gmc`.
-2. Install [pre-ship](https://github.com/samzong/pre-ship) for the commit gate. If its README shows a different version pin, use that pin.
+1. Install [gmc](https://github.com/samzong/gmc) with `brew install samzong/tap/gmc`.
+2. Link the [land](https://github.com/samzong/samzong) skill from `skills/land` in that repository into the same skills root as Duo.
+
+`land` squash-merges a personal repository only when the repository owner and the `gh` login are both `samzong`. On every other repository, `land` does not merge the pull request.
+
+## Install the optional programs
+
+These programs are optional. Duo plus Lody runs when they are absent. Install one only when you want that step:
+
+- Install [recall](https://github.com/recall-org/Recall) with `brew install samzong/tap/recall`.
+- Install [pre-ship](https://github.com/samzong/pre-ship) with the commands below.
+- Link [liability-review](https://github.com/samzong/samzong) from `skills/liability-review` in that repository into the same skills root as Duo.
 
 ```bash
 uv tool install git+https://github.com/samzong/pre-ship@v0.1.2
 pre-ship install
 ```
 
-3. Install [land](https://github.com/samzong/samzong), [liability-review](https://github.com/samzong/samzong), and [ship](https://github.com/samzong/samzong) from that repository. Link `skills/land`, `skills/liability-review`, and `skills/ship` into the same skills root as Duo.
+If the pre-ship README shows a different version pin, use that pin.
 
-`land` squash-merges a personal repository only when the repository owner and the `gh` login are both `samzong`.
+## Put two sentences in the global AGENTS.md
+
+Codex reads one global instruction file for every repository. The file is `~/.codex/AGENTS.md`. If `CODEX_HOME` is set, use that directory instead of `~/.codex`. If `AGENTS.override.md` in that directory is not empty, Codex reads the override file and skips `AGENTS.md`.
+
+Put the two sentences in the file Codex reads. If the host reads a different global `AGENTS.md`, put the same block in that file. A repository `AGENTS.md` does not replace the global file. The word I in the block means the owner of the global file. Copy the block unchanged.
+
+```markdown
+I have ADHD. State the conclusion first. Use plain causes and examples until I can judge. Wait to show the derivation until I ask. Do not stack jargon, flattery, roleplay, or extra options. For a hard choice, give the recommendation, the strongest alternative, and the facts that decide it.
+
+Unless I explicitly ask otherwise, speak to me in Chinese. Write code, commits, pull requests, issues, and documents that enter Git in English.
+```
 
 ## Lody roles
 

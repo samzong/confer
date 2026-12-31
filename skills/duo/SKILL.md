@@ -11,21 +11,24 @@ This directory is the Duo skill. It contains `SKILL.md`, `scripts/`, `references
 
 Install this directory next to the Confer skill. The link to Confer must resolve as `../confer/SKILL.md`.
 
-This repository does not include the worktree manager, the commit gate, or the merge queue. Install those separately when a step names them:
+Duo plus Lody requires two programs that this repository does not include. Install both before you use this skill. Copy the two English sentences from [README.md](README.md) into the global `AGENTS.md`. A repository `AGENTS.md` does not replace that file.
 
-- `gmc` program and `gmc` skill, for worktrees
-- `pre-ship` program, for the commit gate
-- `ship` skill, for the draft pull request
-- `land` skill, for observation, readiness, and merge
-- `liability-review` skill, for the independent review packet
-- `systematic-debugging` skill, for cause finding after a failed gate
-- `merge-gate` skill, only when the user asks for it in this turn
+- `gmc`, for Git worktrees
+- `land`, for observation, readiness, and merge
+
+These programs are optional. Run a step that names one only when it is installed:
+
+- `recall`, for search across saved coding sessions
+- `pre-ship`, for the commit gate
+- `liability-review`, for the independent review packet
+
+Do not install `ship`, `systematic-debugging`, or `merge-gate` as part of Duo plus Lody. In the sections below, run `pre-ship`, `ship`, or `liability-review` only when that program is installed.
 
 ## Work in the current session
 
 Do the work in the current session when the task is one change, one page, or one document. Do not add a coordinator that writes no code.
 
-The default path is `gmc wt`, implementation, a test at the real entry point, `pre-ship`, a `ship` draft, a cold `Reviewer`, then `land`.
+The required path is `gmc wt`, implementation, a test at the real entry point, then `land`. Run `pre-ship` only when it is installed. Open the draft with `ship` only when `ship` is installed. Start a cold Reviewer only when `liability-review` is installed.
 
 ## Use more than one agent
 
@@ -43,8 +46,8 @@ After a slice enters development and `ship` then `land`, keep the same `Builder`
 
 ## Roles
 
-1. Builder owns the change. Builder reads the code, the callers, the running state, and the existing edits. Builder compares the current path with the strongest simpler path. Builder decides ordinary technical choices. Builder writes in one directory, or in one separate `gmc` worktree. Builder can ask Fast for a lookup or a small mechanical edit. When delivery is authorized, Builder runs `pre-ship` and the repository gates, opens a draft with `ship`, starts a new private Reviewer in parallel with remote CI, and then runs `land` in the original session.
-2. Reviewer is a new private session. Reviewer has not seen the writing session and did not draft the design. Reviewer follows `references/independent-review.md` in the installed `liability-review` skill. The packet name is `final-target independent review packet`. Depth follows the consequence tier, `T1` or `T2`. Reviewer is read-only on source, configuration, Git, and external state. A behavior probe lives in a temporary directory outside the repository, and Reviewer deletes it before return. The caller compares the target fingerprint and the workspace before and after the review. A write by Reviewer voids the review.
+1. Builder owns the change. Builder reads the code, the callers, the running state, and the existing edits. Builder compares the current path with the strongest simpler path. Builder decides ordinary technical choices. Builder writes in one directory, or in one separate `gmc` worktree. Builder can ask Fast for a lookup or a small mechanical edit. When delivery is authorized, Builder runs the repository gates and then runs `land` in the original session. Builder runs `pre-ship` only when it is installed. Builder opens a draft with `ship` only when `ship` is installed. Builder starts a new private Reviewer in parallel with remote CI only when `liability-review` is installed.
+2. Reviewer is a new private session. Reviewer has not seen the writing session and did not draft the design. When `liability-review` is installed, Reviewer follows `references/independent-review.md` in that skill. The packet name is `final-target independent review packet`. Depth follows the consequence tier, `T1` or `T2`. Reviewer is read-only on source, configuration, Git, and external state. A behavior probe lives in a temporary directory outside the repository, and Reviewer deletes it before return. The caller compares the target fingerprint and the workspace before and after the review. A write by Reviewer voids the review.
 3. Fast does two jobs only. Fast looks up facts and cites `file:line` or the command output. Fast also makes a local edit when the goal, the files, the method, and the acceptance test are already fixed. Fast keeps one writer per worktree. Fast does not push and does not open a pull request, unless the sender assigned that edit and Fast owns a separate worktree. Then Fast can make a local signed commit. If the cause is unknown, the design is open, the change crosses modules, or the consequence is high, Fast stops and returns the facts and the gap. The sender repeats any command that changes the conclusion.
 4. Head runs only for many independent goals, a split that needs an audit, or a comparison of models. Head does not edit product code. Head does not relay a single ordinary task.
 
