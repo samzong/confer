@@ -36,16 +36,4 @@ File-based hosts support explicit selection without an installed CLI.
 Use `confer skill install --agent qwen --scope user --dry-run` to preview a Skill install, then replace `--dry-run` with `--yes` to install it.
 Use `--dry-run` to preview changes. See [registration paths and formats](docs/SPEC.md#supported-participants-and-hosts).
 
-The optional [Duo](skills/duo/SKILL.md) skill is the collaboration contract for Lody and Confer. `confer skill install` does not install Duo. It embeds only the Confer skill.
-
-Duo lives in `skills/duo/`. That directory is one skill: `SKILL.md`, `scripts/`, `references/`, and `assets/`. Run `confer skill install` first. Then link that directory next to the installed Confer skill:
-
-```bash
-ln -s <clone>/skills/duo <skills-root>/duo
-```
-
-The link must sit next to `confer/` so `../confer/SKILL.md` resolves. Link or copy the whole `skills/duo/` directory. A partial copy does not run the shim or the board.
-
-Install the `gmc` and `pre-ship` programs from their own repositories. Install the `land` and `liability-review` skills from [samzong/samzong](https://github.com/samzong/samzong). This repository does not include those skills.
-
-In Lody, open Settings and then Agent Roles. Create Builder, Reviewer, Fast, and Head from `skills/duo/references/agent-roles.md`. Bind a model to each role on that screen.
+The optional [duo](skills/duo/SKILL.md) Skill lets the host complete a task with Confer partners chosen by task type and complexity; `confer skill install` does not install it, so first run `confer skill install` to install the confer Skill for that agent, then manually copy `skills/duo/` into the same skills root so its `../confer/SKILL.md` link resolves.
