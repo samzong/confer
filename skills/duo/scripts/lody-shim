@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+
+import argparse
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+
+SCRIPT = Path(__file__).resolve()
+_spec = importlib.util.spec_from_file_location('_lody_shim_lib', SCRIPT.with_name('lody_shim_lib.py'))
+_lib = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_lib)
+
+SESSION_ENV = _lib.SESSION_ENV
+CACHE_TTL_SECONDS = _lib.CACHE_TTL_SECONDS
+classify_role = _lib.classify_role
+role_cache_path = _lib.role_cache_path
+read_role_cache = _lib.read_role_cache
+write_role_cache = _lib.write_role_cache
+role_ids = _lib.role_ids
+asar_endpoints = _lib.asar_endpoints
+select_lody_app = _lib.select_lody_app
+lody_command = _lib.lody_command
+lody_environment = _lib.lody_environment
+lody_json = _lib.lody_json
+resolve_role_names = _lib.resolve_role_names
+resolve_workspace = _lib.resolve_workspace
+resolve_role = _lib.resolve_role
+resolve_machine = _lib.resolve_machine
+resolve_single_machine = _lib.resolve_single_machine
+read_local_machine_id = _lib.read_local_machine_id
+resolve_local_directory_project = _lib.resolve_local_directory_project
+
+
+def hook(context=None, environment=None):
+    env = os.environ if environment is None else environment
+    data = json.load(sys.stdin)
+    if not isinstance(data, dict):
+        raise ValueError('Hook input is not a JSON object.')
+    antigravity = 'toolCall' in data or 'hookEventName' in data
+    if context is not None:
+        context['antigravity'] = antigravity
+    if antigravity:
+        call = data.get('toolCall')
+        if not isinstance(call, dict):
+            raise ValueError('Hook toolCall is not a JSON object.')
+        tool_name = call.get('name') or ''
+        tool_args = call.get('args')
+        if tool_name == 'call_mcp_tool':
+            if not isinstance(tool_args, dict) or tool_args.get('ServerName') != 'lody':
+                return
+            target = tool_args.get('ToolName')
+            if target not in ('lody_session_create', 'lody_session_create_many'):
+                return
+            many = target == 'lody_session_create_many'
+            arguments = tool_args.get('Arguments')
+        elif tool_name in ('mcp_lody_lody_session_create', 'mcp_lody_lody_session_create_many', 'mcp__lody__lody_session_create', 'mcp__lody__lody_session_create_many'):
+            many = tool_name.endswith('_many')
+            arguments = tool_args
+        else:
+            return
+    else:
+        many = data.get('tool_name') == 'mcp__lody__lody_session_create_many'
+        arguments = data.get('tool_input')
+    if not isinstance(arguments, dict):
+        raise ValueError('Hook tool_input is not a JSON object.')
+    if not many and arguments.get('resume') is True:
+        if set(arguments) == {'operationId', 'resume'} and arguments['operationId']:
+            return
+        raise ValueError('To resume an accepted operation, pass only operationId and resume:true.')
+    rows = [arguments]
+    if many:
+        defaults = arguments.get('defaults', {})
+        items = arguments.get('items')
+        if not isinstance(defaults, dict) or not isinstance(items, list) or not items or any(not isinstance(item, dict) for item in items):
+            raise ValueError('Pass create_many items as objects and defaults as an object.')
+        rows = [defaults | item for item in items]
+    caller = env.get('LODY_AGENT_ROLE_ID', '').strip()
+    candidate_ids = {rid.strip() for rid in role_ids(arguments) if isinstance(rid, str) and rid.strip()}
+    if caller:
+        candidate_ids.add(caller)
+    names = resolve_role_names(candidate_ids, environment=env)
+    for rid in role_ids(arguments):
+        if isinstance(rid, str) and rid.strip() and rid.strip() in names and classify_role(names[rid.strip()]) == 'head':
+            raise ValueError(
+                'Do not create a Head session with the Lody MCP tool: it records this session as the opener. '
+                f'Pass the user request on stdin to {shlex.quote(str(SCRIPT))} create --role Head --title <title> '
+                '[--machine <id|name>] [--project <local project id|name|path>], '
+                'reply with the printed link, and end the turn.'
+            )
+    for index, row in enumerate(rows):
+        context_arg = row.get('workContext')
+        label = f'items[{index}]: ' if many else ''
+        if not caller and env.get('LODY_OPENED_BY_SESSION_ID', '').strip():
+            raise ValueError(label + 'An agent-opened session without a native role cannot delegate. Return the request to its host.')
+        role = row.get('agentRoleId')
+        if not isinstance(role, str) or not role.strip():
+            raise ValueError(
+                label + 'Pass a non-empty agentRoleId. Do not create a session without agentRoleId to impersonate a role.'
+            )
+        current = env.get('LODY_SESSION_ID', '').strip()
+        workspace = env.get('LODY_WORKSPACE_SESSION_ID', '').strip()
+        restart_hint = 'Restart this Lody session to load its role and session relationship.'
+        if current and not workspace:
+            raise ValueError(label + 'LODY_WORKSPACE_SESSION_ID is missing. ' + restart_hint)
+        if env.get('LODY_PARENT_SESSION_ID', '').strip() or (current and workspace and workspace != current):
+            raise ValueError(
+                label + 'A Tab cannot create sessions. Return this task to the independent delegator. '
+                'The delegator must choose workContext or useCurrentSessionAsParent:true from the references/lody-session-hook.md relation table.'
+            )
+        unresolved = [
+            rid for rid in [caller, *[r.strip() for r in role_ids(arguments) if isinstance(r, str) and r.strip()], role.strip()]
+            if rid and rid not in names
+        ]
+        if unresolved:
+            raise ValueError(
+                label + f'Cannot verify Agent Role {unresolved[0]} from the Lody role catalog. '
+                'Ensure Lody is reachable and retry.'
+            )
+        caller_kind = classify_role(names[caller]) if caller else 'roleless'
+        target_kind = classify_role(names[role.strip()])
+        if caller_kind in {'reviewer', 'fast'}:
+            raise ValueError(
+                label + 'This caller role cannot create the target role. Return this task to Head or Builder. '
+                'Changing workContext or useCurrentSessionAsParent does not permit this combination. See the references/lody-session-hook.md relation table.'
+            )
+        if caller_kind == 'roleless':
+            relation = 'independent'
+        elif target_kind == 'fast' and row.get('useCurrentSessionAsParent') is True:
+            relation = 'tab'
+        else:
+            relation = 'independent'
+        if relation == 'tab':
+            if row.get('useCurrentSessionAsParent') is not True or 'workContext' in row:
+                raise ValueError(label + 'A Tab requires useCurrentSessionAsParent:true and must omit workContext.')
+            continue
+        if row.get('useCurrentSessionAsParent') is True:
+            restart = ' LODY_AGENT_ROLE_ID is missing. ' + restart_hint if not caller else ''
+            raise ValueError(
+                label + 'This caller requires an independent session. Pass useCurrentSessionAsParent:false and a catalog-verified '
+                'workContext:{kind:"local",projectId:<id>} or workContext:{kind:"github",repo:<owner/repo>}. '
+                'Project reviews also require a project context.' + restart
+            )
+        if not isinstance(context_arg, dict) or context_arg.get('kind') not in {'local', 'github', 'chat'}:
+            raise ValueError(
+                label + 'Use a catalog-verified workContext:{kind:"local",projectId:<id>} or workContext:{kind:"github",repo:<owner/repo>}. '
+                'Project reviews also require a project context.'
+            )
+        if context_arg['kind'] != 'chat':
+            continue
+        cwd = data.get('cwd')
+        if not isinstance(cwd, str) or not Path(cwd).is_absolute() or not Path(cwd).is_dir():
+            raise ValueError(label + 'The hook needs the caller cwd to allow chat. Pass a local or github project context.')
+        try:
+            result = subprocess.run(['git', '-C', cwd, 'rev-parse', '--is-inside-work-tree'], capture_output=True, text=True, timeout=3)
+        except (subprocess.TimeoutExpired, FileNotFoundError):
+            raise ValueError(label + 'Cannot determine whether cwd is in a project. Pass the target project workContext.') from None
+        if result.returncode == 0 and result.stdout.strip() == 'true':
+            raise ValueError(
+                label + 'The caller cwd is in a Git worktree. Bind the session to the target project with '
+                'workContext:{kind:"local",projectId:<id>} or a github context. '
+                'Review sessions also need a project. Use absolute paths and git -C to inspect the gmc worktree. '
+                'Do not use worktree:true. Use chat only for tasks without a project.'
+            )
+
+
+def create(title, prompt, environment=None, command=None, project=None, machine=None, role=None, no_role=False, agent=None, repo=None, workspace=None, cwd=None):
+    env = os.environ if environment is None else environment
+    clean_title = title.strip()
+    if not clean_title:
+        raise ValueError('Pass a non-empty --title.')
+    if not prompt.strip():
+        raise ValueError('Pass the user request on stdin.')
+    if role and (no_role or agent):
+        raise ValueError('Pass either --role or --no-role/--agent, not both.')
+    if project and repo:
+        raise ValueError('Pass either --project or --repo, not both.')
+    command = command or lody_command(environment=env)
+    run_env = lody_environment(command, env)
+    detached = {key: value for key, value in run_env.items() if key not in SESSION_ENV}
+    current = (env.get('LODY_SESSION_ID') or '').strip()
+    shown = lody_json(command, 'session', 'show', current, environment=run_env) if current else None
+    ws_id = resolve_workspace(command, workspace, detached) if workspace else (shown['workspace']['id'] if shown else resolve_workspace(command, None, detached))
+    matched_role = None
+    if no_role or (agent and agent.strip()):
+        final_title = clean_title
+    else:
+        role_selector = role.strip() if (role and role.strip()) else ('Head' if current else None)
+        matched_role = resolve_role(command, ws_id, role_selector, detached, env)
+        prefix = f'[{matched_role["name"]}]'
+        if clean_title.casefold().startswith(prefix.casefold()):
+            rest = clean_title[len(prefix):].lstrip()
+            final_title = f'{prefix} {rest}' if rest else prefix
+        else:
+            final_title = f'{prefix} {clean_title}'
+    local_machine = read_local_machine_id(env)
+    if machine is not None:
+        target_machine = resolve_machine(command, ws_id, machine, detached)
+    elif matched_role and matched_role.get('machineCount') == 1 and matched_role.get('machineId'):
+        target_machine = matched_role['machineId']
+    elif shown and (shown.get('session') or {}).get('machineId'):
+        target_machine = shown['session']['machineId']
+    elif local_machine:
+        target_machine = local_machine
+    else:
+        target_machine = resolve_single_machine(command, ws_id, detached)
+    args = ['session', 'create', '--workspace', ws_id]
+    if matched_role:
+        args += ['--agent-role', matched_role['id']]
+    elif agent and agent.strip():
+        args += ['--agent', agent.strip()]
+    args += ['--title', final_title, '--prompt-file', '-']
+    if target_machine:
+        args += ['--machine', target_machine]
+    if repo and repo.strip():
+        args += ['--repo', repo.strip()]
+    else:
+        is_local_target = (local_machine is None and machine is None and shown is None) or (local_machine is not None and target_machine == local_machine)
+        if project and project.strip():
+            explicit = project.strip()
+            expanded = Path(explicit).expanduser()
+            if expanded.is_dir() and is_local_target:
+                project_selector = resolve_local_directory_project(command, ws_id, expanded.resolve(), detached, auto_add=True)
+            else:
+                project_selector = explicit
+        elif shown:
+            bound = (shown.get('session') or {}).get('project') or {}
+            if not isinstance(bound, dict) or not bound.get('localProjectId'):
+                raise ValueError('The current session project is not a local project; pass --project with a local project id, name, or path.')
+            project_selector = bound['localProjectId']
+        else:
+            if not is_local_target:
+                raise ValueError(f'Target runs on remote machine {target_machine}; pass --project <id|name|path> or --repo <owner/repo>.')
+            caller_dir = Path(cwd or os.getcwd()).resolve()
+            project_selector = resolve_local_directory_project(command, ws_id, caller_dir, detached, auto_add=True)
+        args += ['--local-project', project_selector]
+    created = lody_json(command, *args, stdin=prompt, environment=detached)
+    if created.get('openedBySessionId') or created.get('parentSessionId'):
+        raise ValueError(f'Lody attached session {created["sessionId"]} to another session; archive it and report the CLI change.')
+    return f'[@{final_title}](lody://session/{created["sessionId"]}?workspace={created.get("workspaceId") or ws_id})'
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('action', choices=['create', 'hook'])
+    parser.add_argument('--title', default='')
+    parser.add_argument('--role', help='Agent Role id or name; defaults to Head inside a Lody session.')
+    parser.add_argument('--no-role', action='store_true', help='Create a top-level session without an Agent Role.')
+    parser.add_argument('--agent', help='Agent config id or name when creating a session without an Agent Role.')
+    parser.add_argument('--project', help='Local project id, name, or path on the target machine.')
+    parser.add_argument('--repo', help='GitHub repository (owner/repo) to attach instead of a local project.')
+    parser.add_argument('--machine', help='Machine id or name (case-insensitive).')
+    parser.add_argument('--workspace', help='Target workspace id, slug, or name.')
+    args = parser.parse_args()
+    context = {'antigravity': False}
+    try:
+        if args.action == 'hook':
+            hook(context)
+            if context['antigravity']:
+                print(json.dumps({'decision': 'allow'}))
+        else:
+            print(
+                create(
+                    args.title,
+                    sys.stdin.read(),
+                    project=args.project,
+                    machine=args.machine,
+                    role=args.role,
+                    no_role=args.no_role,
+                    agent=args.agent,
+                    repo=args.repo,
+                    workspace=args.workspace,
+                )
+            )
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, subprocess.SubprocessError) as error:
+        if args.action == 'hook' and context['antigravity']:
+            print(json.dumps({'decision': 'deny', 'reason': str(error)}))
+            return 0
+        if args.action == 'hook':
+            print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'deny', 'permissionDecisionReason': str(error)}}))
+            return 0
+        print(f'lody-shim: {error}', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
