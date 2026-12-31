@@ -1,142 +1,165 @@
 ---
 name: duo
-description: Complete a discussion, investigation, review, or implementation task as the host with Confer partners selected by task type and complexity. Trigger when the user asks for duo collaboration, or hands you a task to coordinate while calling external agents. Any task source and any result form apply.
+description: Run one task in the current session, or split independent work across Builder, Reviewer, Fast, and Head. Use inside Lody through Agent Roles, and from another host through the lody-shim in this checkout. Trigger when the user asks for duo, parallel work, a model comparison, or a review that has not seen the writing session.
 ---
 
 # Duo
 
-You are the host running in the model the user already selected. Own the goal, technical judgment, verification, and completion. Partners take bounded investigation, implementation, or independent refutation. The user hands over a task and does not manage agents.
+Duo is the collaboration contract for Lody and for other coding-agent hosts. The host configuration selects the model. This skill does not name a model or a model version.
 
-## Host the Task
+The Duo checkout is the directory that contains `bin/lody-shim`, `devenv/lody_shim_lib.py`, and `skills/duo/`. Find that directory on this machine before you run a script from this skill. A skills-only copy that leaves the checkout does not run the shim or the board.
 
-- Extract the goal, scope, authorization, and completion condition from the user's input and the actual context. An issue, a file, a discussion conclusion, or one sentence is enough. Do not require a template, and do not treat a background to-do as authorization to implement.
-- Choose collaboration by the task. Do not fix phases, roles, or outputs. Discussions end at conclusions, reviews at supported findings, and implementations at the accepted change, artifact, or PR.
-- Assign main development to Build Standard, investigation to Research, and runtime or production investigation to read-only Ops. First read the evidence package. Then personally inspect versions, write ownership, the affected entry point, and decisive diffs or citations. Reuse valid gate evidence. If evidence conflicts or risk is high, broaden the inspection. Return gaps to the original partner for correction. Do not take over its writes at the same time. Rerun decisive Fast checks yourself as required below.
-- Assume that the user is not continuously present. Reuse relevant specialized skills and repository rules. Independently advance authorized investigation, implementation, verification, correction, and delivery. Resolve routine technical choices and failures yourself.
-- Bring the user only decisions that change the goal, scope, product semantics, authorization, or material risk. Complete authorized work that does not depend on these decisions. Report pending decisions in the final result. Wait for an explicit answer before actions that depend on them. Absence, timeout, and silence grant no new authority.
-- A seat's full access or bypass mode provides tool capability, not business authority. Follow the runtime's approval rules. Do not bypass required checks or approve requests for the user to keep unattended work moving. Do not extend authority to merge, release, deploy, or send external messages.
+Install this directory next to the Confer skill. The link to Confer must resolve as `../confer/SKILL.md`.
 
-If a task tracker is in use, the host owns the item and maintains its status, decisions, blockers, and PR links. Creating a room does not require another item. Pass its ID and URL to partners. Seats only report progress, result URLs, and known item IDs. Before final reporting or retirement, read the original item again, including its project and links. A completed PR item does not replace this readback. Include a clickable task link.
+This repository does not include the worktree manager, the commit gate, or the merge queue. Install those separately when a step names them:
 
-## Partner Boundaries
+- `gmc` program and `gmc` skill, for worktrees
+- `pre-ship` program, for the commit gate
+- `ship` skill, for the draft pull request
+- `land` skill, for observation, readiness, and merge
+- `liability-review` skill, for the independent review packet
+- `systematic-debugging` skill, for cause finding after a failed gate
+- `merge-gate` skill, only when the user asks for it in this turn
 
-Include these boundaries in every partner brief:
+## Work in the current session
 
-- Execute only the assigned task under the user's authority and the target repository's `AGENTS.md`. Permission modes add no scope or publication rights. Analysis, review, and planning remain read-only. Implementation and delivery require task authority.
-- Do not expose or save credentials or unrelated private data. Do not contact others, force-push, release, deploy, or bypass required gates. Merge only under explicit authority or an applicable repository policy that grants it. Do not recruit other agents. Request partners through the host.
-- Report result URLs and known task IDs to the host. The host owns task tracker updates and readback.
-- Change only authorized paths. Preserve existing and unrelated changes. Follow repository conventions and preserve machine-required content and licenses.
-- Investigate technical uncertainty and decide routine implementation choices yourself. Do not ask again for authority already granted. Return unresolved owner decisions to the host. Continue independent authorized work. Silence is not consent.
-- Self-tests and tool success do not establish acceptance. Use an independent review bound to the final target. Consultation and Fast reports cannot replace it. Reuse a valid independent review of the same fingerprint.
-- Report actual results, reproducible evidence, unverified items, and concrete owner decisions concisely. Follow the user's conversation language and the repository's artifact language.
+Do the work in the current session when the task is one change, one page, or one document. Do not add a coordinator that writes no code.
 
-## Collaborate
+The default path is `gmc wt`, implementation, a test at the real entry point, `pre-ship`, a `ship` draft, a cold `Reviewer`, then `land`.
 
-Follow [confer](../confer/SKILL.md) for rooms, model selection, privacy, delivery, and recovery. Keep one responsible partner per goal. Parallelize independent work when it provides a clear benefit. Reuse valid evidence. Dispatch costs context reading and acceptance work. Complete small tasks yourself when you can establish the result directly. Explicit partner requests and independent review or refutation still require partners.
+## Use more than one agent
 
-Choose the partner role from the gap first. Use Build Standard for development by default. For other tasks, choose Fast or Deep from complexity and consequence:
+Use more than one agent in these cases:
 
-|Role|Use for|
-|---|---|
-|Research Fast|Clear lookups, source checks, narrow code location|
-|Research Deep|Unknown root cause, cross-module causal analysis, architecture trade-offs and refutation|
-|Build Fast|Small implementation or direct execution with a settled approach and acceptance criteria|
-|Build Standard|Development ownership: investigation, approach selection, main implementation, integration, and verification|
-|Architect|Read-only design consultation as needed, or bounded implementation when explicitly assigned|
-|Review Fast|Independent read-only review of a routine, low-risk target|
-|Review Deep|Independent review of persistence, security, money, concurrency, public contracts, or irreversible changes|
-|Ops|Read-only runtime and production investigation, logs, traces, metrics, impact assessment, and rollback advice|
+- You have two or more independent goals, or one goal that splits on directories that do not overlap.
+- The user asks two or more models to try the same task.
+- The result needs a review from a session that did not write the change, or a high-consequence design needs a counterexample from another vendor.
 
-For Standard, select the agent best suited to the codebase with high reasoning effort. Do not default to the strongest reasoning model. For Fast, select a fast, low-cost model with reasoning effort of at least `high`. Tests showed that Fast models at low reasoning effort asserted facts without tool execution. If you cannot establish that Fast meets this minimum, report the limitation. Do not dispatch Fast at lower reasoning effort.
+When you move from a plan to execution, or you assign a new role across an independent wave, start a new session. Use `lody-shim create`, or a subagent that does not inherit this conversation (`fork_turns: "none"` where the host supports it). Carry the original user request, the hard specification, and the facts you already proved. Start from an empty context. The user does not fill a handoff card.
 
-For Architect and Deep, select the strongest reasoning model currently available with high reasoning effort.
+One exception exists. A wave milestone review can return to the original owner for another review or a repair.
 
-Set reasoning effort only when the selected agent supports it. Use values allowed by the confer rules. Select the concrete agent, model, and reasoning effort when creating the seat. Use agents Confer can currently use and models available on this machine. Do not hard-code them in this skill. The user's choice of agent, model, or reasoning effort takes precedence.
+After a slice enters development and `ship` then `land`, keep the same `Builder` session and the same `executor`. This includes repairs and the merge after review. Change the session only for the vendor-block handover below.
 
-If a specified Standard agent or model is unavailable, report the limitation. Do not silently replace it with an Architect.
+## Roles
 
-Grade the task before dispatch, after reading the task and key materials. Do not grade by file count or changed lines alone. A Fast partner's escalation request supplements the host's assessment. It does not replace the host's identification of complex or high-consequence boundaries. Do not escalate because the task mentions a technical term. Make sure that the grade reflects the behavior that the task actually changes.
+1. Builder owns the change. Builder reads the code, the callers, the running state, and the existing edits. Builder compares the current path with the strongest simpler path. Builder decides ordinary technical choices. Builder writes in one directory, or in one separate `gmc` worktree. Builder can ask Fast for a lookup or a small mechanical edit. When delivery is authorized, Builder runs `pre-ship` and the repository gates, opens a draft with `ship`, starts a new private Reviewer in parallel with remote CI, and then runs `land` in the original session.
+2. Reviewer is a new private session. Reviewer has not seen the writing session and did not draft the design. Reviewer follows `references/independent-review.md` in the installed `liability-review` skill. The packet name is `final-target independent review packet`. Depth follows the consequence tier, `T1` or `T2`. Reviewer is read-only on source, configuration, Git, and external state. A behavior probe lives in a temporary directory outside the repository, and Reviewer deletes it before return. The caller compares the target fingerprint and the workspace before and after the review. A write by Reviewer voids the review.
+3. Fast does two jobs only. Fast looks up facts and cites `file:line` or the command output. Fast also makes a local edit when the goal, the files, the method, and the acceptance test are already fixed. Fast keeps one writer per worktree. Fast does not push and does not open a pull request, unless the sender assigned that edit and Fast owns a separate worktree. Then Fast can make a local signed commit. If the cause is unknown, the design is open, the change crosses modules, or the consequence is high, Fast stops and returns the facts and the gap. The sender repeats any command that changes the conclusion.
+4. Head runs only for many independent goals, a split that needs an audit, or a comparison of models. Head does not edit product code. Head does not relay a single ordinary task.
 
-Complexity alone does not transfer the whole development task to an Architect.
+BuildX uses the Builder text with a model from another vendor. ReviewX does the same for Reviewer. Use them only in the vendor-block handover below.
 
-Before a handoff, make sure that the previous partner finished and has no related queued deliveries. Make sure that you established its side effects and that its results match the evidence. Give the next partner the specific gap and completed results. Never let two partners take over the same write scope at the same time.
+## Wave DAG
 
-Build Standard first reads the code, callers, and actual state. It compares the existing path with the strongest simpler alternative and decides routine technical questions. It retains the main implementation, cross-module boundaries, high-consequence work, integration, and final verification.
+Head first narrows the cause and the shared hot spots.
 
-Consult an Architect only for one specific question: a design question that affects the choice, a contradiction that remains after investigation, or a proposal that needs independent refutation. The host adds an Architect seat in the same room. Give it the specific question, necessary original materials and versions, constraints, and candidates. Include unknown facts that decide the choice. By default, an Architect is read-only.
+If the conflict-free slices are two or fewer, send one or two Builder sessions. Do not start a multi-wave Head for that case. If two slices must run in order, one Builder can finish them in order, or use a stack of branches.
 
-Request a recommendation, the strongest alternative, evidence, failure paths, and verification methods. The host relays the advice to Build Standard. Build Standard makes sure that the advice fits the evidence before implementation. A consultant that participated in design cannot provide the independent review pass for that design.
+Create a wave ledger only when the work really needs more than one wave. The only mutable ledger is `$XDG_STATE_HOME/duo/<slug>/wave-dag.json` (default `~/.local/state/duo/<slug>/wave-dag.json`). Do not create a second `state.json`. Do not hand-edit the large JSON. Do not force-migrate an in-flight task that has no `schema_version`.
 
-If an Architect is explicitly assigned implementation, define its write scope and acceptance criteria. Apply the handoff requirements before transferring writes. Build Standard retains development ownership.
+Create it with this command. Pass the JSON on stdin. The first revision is 0.
 
-Every brief must include the following information:
+```bash
+python3 <checkout>/skills/duo/scripts/duo-dag.py apply <slug> --expect-revision 0
+```
 
-- Goal, input locations and versions, accepted decisions, and the actual absolute working directory.
-- Permissions, exclusive write scope, required results, acceptance commands, and the Partner Boundaries above.
-- A short evidence package: commands, working directory, version fingerprint, exit codes, decisive examples and counterexamples, key output, and omitted checks.
+The JSON has top-level `repo`, `baseline_branch`, `head_session_id`, `workspace_id`, and `nodes`. Each node has `id`, `wave_hint`, `is_fix`, `depends_on`, `status`, `owned_paths`, a non-empty `required_gates` array, and `review_tier` (`T0`, `T1`, or `T2`). Optional fields are `slot_hint`, `high_risk_surfaces`, `pr_number`, `pr_url`, `session_id`, `reviewer_session_ids`, `assigned_slot`, `head_sha`, and `merge_sha`.
 
-Research citations must support reported versions and numbers on the linked page itself. The host chooses partners, prepares context, relays results, and handles failures.
+Later node moves, milestone records, and new edges use `duo-dag.py check <slug>` and `duo-dag.py apply <slug> --expect-revision <N>`. `duo-dag.py` does not read or write `land/queue.sqlite3`.
 
-Use Build Fast only for small tasks with a clear goal, scope, approach, and acceptance criteria. Dispatch only when the handoff and verification provide a concrete benefit. Do not fragment work to increase dispatch counts. If one command settles a question, run it yourself.
+Nodes that share a database migration sequence, an OpenAPI artifact, or the same core contract file must have a directed dependency edge.
 
-Require Fast reports to include the actual commands executed and their key output. Treat conclusions without execution evidence as incomplete. Confer returns final answers without tool call records. Treat reported commands and output as leads. Rerun the checks that decide the conclusion yourself, and make sure that their output supports it. Inspect every diff and cited location. Negative claims, such as "not found", "cannot access", and "no tools", also require execution evidence.
+After the ledger exists, start the local read-only board once:
 
-If Fast meets an unknown root cause, cross-module design, or high-consequence boundary, require facts supported by execution evidence and the specific gap. Require the same evidence when Fast reports that the task exceeds its capability. Route the work by role:
+```bash
+<checkout>/skills/duo/scripts/board.sh <slug>
+```
 
-- Build Fast returns to the host for takeover or transfer to Build Standard, including when the approach is unsettled.
-- Research Fast returns to the host for transfer to Research Deep.
-- Review Fast returns to the host for transfer to Review Deep.
+You can also run `duo board <slug> --url` when that command is on `PATH`. The board listens on `127.0.0.1:47321`. It mounts `assets/index.html` and `$XDG_STATE_HOME/duo` without copying them. Return the board URL to the user. Do not generate or copy HTML for each task.
 
-When Standard needs Fast, a consultant, or module partners, it returns a bounded request to the host. Research Deep requests only Research Fast. The host uses `add_seat` in the same room, dispatches work, and relays results. Seats do not recruit partners themselves. Build Fast does not commit, push, or create PRs by default. Only an explicit assignment with commit authority permits a local commit in its isolated worktree. After the host inspects each result, the responsible partner integrates it.
+On macOS, `<checkout>/skills/duo/scripts/install-app.sh` builds `Duo.app` and records the board script path from this checkout.
 
-Use the collaboration mode that fits the task:
+### Unlock the next node from its direct edges
 
-- Discussion and investigation: Form your own judgment first. The partner independently examines key assumptions, evidence, or the strongest alternative. After collecting the independent results, run targeted cross-review only on disagreements that affect the conclusion. Decide by verifiable facts, not by votes or consensus.
-- Implementation: The partner can take investigation, implementation, and correction. Make sure that key facts and the integrated result match the evidence. Continue accepted investigation, implementation, and correction in the same seat. Keep one writer per worktree. While a partner writes, the host must not modify that worktree. Before multiple writers start, use the repository's worktree tool and assign integration ownership explicitly. Put absolute paths and `git -C` commands in briefs. Keep the room's verified host workspace for MCP calls. A room does not isolate working directories.
-- Review: Follow the independent review contract in [pre-review checks](references/pre-review-checks.md). Read affected callers and evidence. Actively try to refute the change. An implementer reviewing its own work is not an independent pass.
+Read `dag_ready_candidates` and the active slots from `duo-dag.py check <slug>`. Before you dispatch a node, make sure that every direct upstream pull request is `MERGED` on GitHub. For each of those pull requests, `git merge-base --is-ancestor <merge_sha> origin/<baseline_branch>` must succeed.
 
-Before deciding the next step, make sure that the actual result at the affected entry point meets the goal. A finished delivery is not task acceptance. Aim follow-up work at a specific gap. When there is no new evidence or progress, stop repeating the discussion and switch to a verifiable method.
+When a concurrency slot is free, sync `origin/<baseline_branch>`, run `gmc wt add`, and dispatch Builder. Do not wait for a slow pull request that is not an upstream of this node. Do not create the downstream worktree early.
 
-Before requesting independent review, every Build Standard seat must run the [pre-review checks](references/pre-review-checks.md), including module seats. Report commands, results, file sizes, and the final staged fingerprint. The host then adds a new private Review seat. Return corrections to the original Standard.
+A slot counts a Reviewer that runs a heavy integration test or Docker Testcontainers.
 
-## Multiple Goals and Parallel Modules
+### Wave milestone seam review
 
-For multiple independently deliverable goals, the host assigns one Build Standard seat and an isolated worktree to each goal. Targeted `send_message` calls can run different seats concurrently. For goals in one repository, the host sets the merge order. Continue each authorized PR and merge workflow in that order. Wait for the earlier workflow's accepted final state before continuing the next. The next Standard first updates from the latest default branch, accounts for its changes, and reruns affected checks. Combine the results into one report.
+This review adds to the gates of each pull request. It does not replace them.
 
-If one goal has two or more modules that need separate judgment and exclusive file ownership, use [parallel modules](references/module-parallel.md). The lead Standard defines the contract, division, and integration order. The host dispatches module Standard seats. Modules only stage changes. They do not commit, push, publish PRs, or merge. Consultant and Fast requests still pass through the host.
+Run it when two or more parallel Builder pull requests have merged and the wave reaches a seam. A seam is the point before a heavy integration downstream, or the final review of the whole graph. A single chain, or two or fewer small edits that do not overlap, does not trigger it.
 
-## Continue and Recover Results
+Head starts a read-only Reviewer on the joined range `<wave_base_sha>..origin/<baseline_branch>`. Reviewer looks for cross-pull-request drift that one pull request cannot see: a repeated implementation, two state machines, a split contract, a port or route that one side adds and the other removes, or a drift from the accepted specification. Reviewer does not repeat the local findings of one pull request.
 
-Distinguish additions from revocations. If new input only adds material and leaves the original actions unchanged, queue it for the original seat. State that the original instructions still apply. If input revokes or narrows running actions, cancel the running delivery and every superseded queued delivery in one `cancel_delivery` call. Queued deliveries that you did not cancel run next in FIFO order and remain subject to uncertainty checks. Wait for a confirmed stop and inspect side effects. Then send a self-contained replacement that restates the retained instructions and the revoked actions.
+A finding needs `file:line` and the path that fails. Head routes it to the open Builder or BuildX session that owns that node in `wave-dag.json`. If the seam crosses two modules, Head names one owner session and one write range. Start a new Builder only when the host cannot continue the original session. The new session receives the original pull request diff and the evidence.
 
-A `cancelled` result only confirms that the process tree Confer can track stopped. Detached or reparented processes can continue running. Inspect them separately. Cancellation does not undo side effects. If cleanup leaves an uncertain marker, queued deliveries fail before dispatch. Inspect native work, then use `clear_uncertain_delivery` under the confer rules. This action sends no message and never retries work. Do not use `retire_seat` to interrupt work.
+The original session first tries to refute the finding with `E0` or `E1` evidence. If Head accepts that refutation, close the finding. If the drift is real, Head runs `gmc wt add fix/<slug> -b origin/<baseline_branch>` from the latest `origin/<baseline_branch>` and gives that worktree to the same session.
 
-Lost responses, errors, timeouts, and interruptions do not prove that work did not execute. If the delivery ID is known to the current MCP process, use `wait_output` to inspect the original delivery. Compare native work and actual artifacts to establish results and side effects. Accept a complete reply only after inspecting its evidence. Treat `answer_incomplete` as partial evidence.
+Register the repair with `duo-dag.py apply` and `add_seam_fix`. The node has `is_fix: true`, `required_gates`, and `review_tier`. Add `depends_on` only on affected `pending` downstream nodes. Do not add an edge after a downstream node has started and then treat that node as unsent. Other nodes with no dependency continue.
 
-A wait timeout does not cancel work. Until execution ends, related queues are empty, and results are inspected, do not resend or transfer the write scope. If results cannot be recovered, preserve the uncertainty. After an MCP restart, queued messages and unfinished outputs are lost. Follow the confer rules for native inspection and uncertain markers. Do not assume that delivery outputs survive or send a probe that repeats the task.
+The repair follows the normal pull request gates and the task line budget. If the budget is exceeded, stop and ask for authorization. After the repair merges, review only the affected seam. Count the repair in the `h1` to `h3` repair budget.
 
-For tasks with multiple phases or possible context changes, maintain and update one lightweight task artifact. Record the room ID, workspace root, seat names, delivery IDs, write ownership, result locations, acceptance evidence, and pending decisions. Respect artifact locations and read-only boundaries. Keep review records outside the repository. Do not copy full conversations or create a separate scheduling database.
+### Before you bubble a routine block
 
-Dispatch batches to multiple seats only for independent work with a clear benefit. Accept each result separately. One successful result does not establish that the whole batch succeeded.
+When a Builder reports a document limit, a single-file size gate, or a missed Ready step, Head sends that Builder back to fix the structure. An example is a module split or an update of the real owner document. Head does not ask the user for a mechanical `豁免`, and Head does not grant one.
 
-## Finish
+### Organization repositories
 
-When the delivery loop is authorized, the original Standard seat follows the repository's PR and merge workflow. The host supplies new Review seats and relays. Modules do not execute delivery. Make sure that the observed PR head matches the reviewed and tested target. If the owner requires a draft, retain it. Otherwise, a green PR must be ready for review. Read back `headRefOid` and `isDraft=false`. A green draft alone does not establish completion.
+The original Builder, in the original session, runs final integration, controlled merge, Ready handoff, and the receipt read-back through the `land` skill. Head does not run `gh pr merge`.
 
-Merge only under explicit authority or an applicable repository policy that grants it. When merge is authorized, make sure that merge, required commit trailers, and cleanup reached the repository's required final state. If merge is blocked, report the blocker and retain the ready state when permitted. Report other outcomes under the repository's workflow. Do not claim a merge from passing checks or a ready PR.
+When the user explicitly authorizes reviewers and a post-review merge for one organization batch, Head writes `authority_evidence` that covers that set of pull requests. Builder then runs `explicit-merge`. After Head reads `MERGED`, Head cleans the worktrees it created, under the `gmc` skill, and unlocks the next nodes from their direct edges.
 
-### Retire Partners
+Head then reads the final state and writes one harvest packet.
 
-Call `retire_seat` only after all known deliveries finish and no queued or uncertain work remains. Results must be accepted and integrated, with no planned continuation. Retirement keeps metadata and the native session mapping, but the seat cannot receive more messages. Do not treat retirement as a reversible pause.
+## Host channel
 
-- Retire Fast and design consultants after their results are inspected and integrated. Retire Review after its findings are resolved. If the target fingerprint changes, use a new private Review seat. Retire Research and Ops after their conclusions enter the report.
-- Retire the lead Standard after acceptance of the required delivery state. Without a delivery workflow, retire it after the final result is accepted and included in the report. Retire module seats only after merge, inclusion and activity checks, and successful worktree cleanup under the repository's rules.
-- Retain seats needed for owner answers, UI iteration, review corrections, or delivery. If cleanup fails, retain the worktree and seat. Report the path, reason, and cleanup owner.
+Before you create a Lody session, continue one, or register `lody_automation`, read [references/lody.md](references/lody.md). Role text for Lody Settings is in [references/agent-roles.md](references/agent-roles.md).
 
-List retired seats and retained seats with reasons in the final report. State explicitly when no seats were retired. Follow the confer rules for available takeover commands.
+On Codex, Antigravity, GitHub Copilot, Claude, and similar hosts, pick the channel from the kind of brain you need:
 
-Deliver the required result and update authorized artifacts. Report evidence, unverified items, and owner decisions. Follow the confer rules for takeover. Provide each finished seat's `resume_command` from `wait_output` only when it has no queued or running deliveries. If unavailable, state that CLI takeover is unavailable.
+- Same model, more concurrency, or a cold context. This covers parallel Builder work, parallel Fast lookups, and a normal `T1` Reviewer. Prefer a host subagent that does not inherit this conversation. If the host has no such subagent, use [Confer](../confer/SKILL.md).
+- Another vendor. This covers a model comparison, a `T2` review from another vendor, or a second opinion on a hard design point. Use [Confer](../confer/SKILL.md). Pick an agent that is installed on this machine. Do not write a model version into this skill or into the prompt.
 
-If review or acceptance exposes a recurring failure, report the failure class and a concrete improvement. Reuse existing repository rules and defect tracking. Do not add duplicate rules or change them without authority. If a required gate missed the defect, record it through the repository's process when authorized. Otherwise, report the gate gap and its consequence.
+This session is not a Confer seat. A Confer room does not take a single task away from this session.
 
-This skill organizes collaboration within the current run. It does not switch the host model, run in the background, or resume automatically across restarts. When interrupted, state in the reply or an authorized task artifact where the results are, what remains uncertain about execution, and the next step.
+## Vendor safety block
+
+Use this handover only when an authorized engineering task is blocked by a vendor safety classifier and the session cannot continue in place. Examples of the task are a sandbox, Wasm, FFI, seccomp, cryptography, authentication, or a security-fix audit. Examples of the block are `flagged for possible cybersecurity risk`, `apply for Daybreak access`, or the same refusal from another vendor.
+
+Do not resend or rephrase the prompt in the blocked session.
+
+If Builder is blocked, stop the old writer first. Cancel in-flight operations and automations. Make sure that the session is `idle` and the queue count is 0. Two writers must not touch the same `gmc` worktree.
+
+If a pull request is open and registered in `land-queue.py`, run `show <delivery-id>` and clear the old `executor`. For `registered` or `queued`, run `withdraw`. For `held`, run `withdraw` with the current token and read back `state=withdrawn`. For `submitting` or `uncertain`, run `reconcile` first. If it did not merge, Head audits that the old executor has stopped and that no request is in flight, then runs `recover`.
+
+Then start the replacement writer. Inside Lody the role is BuildX. On another host, use a role from another vendor, or [Confer](../confer/SKILL.md). The replacement takes the same `gmc` worktree. Read `git status` and `git diff` and keep the valid work. If a pull request exists, `register` again with the new `executor`. Keep the same pull request and the remaining `h1` to `h3` budget. A tool change does not reset the budget. Finish through `ship` and `land`.
+
+After Lody and `land` have cleared the old seat, record the new `session_id` with `duo-dag.py apply` and `update_node`, including `failover_from_session_id`. Later seam reviews return to that session.
+
+If Reviewer or Fast is blocked, stop that child session. Dispatch the same fingerprint through another vendor. Inside Lody, send Reviewer to ReviewX, or use Confer when ReviewX is missing. Fast goes to another session, or the main writing session repeats the lookup.
+
+## Compare models
+
+When the user asks for more than one version of the same task, the current session or Head sends the original request unchanged. Do not compress the specification, the taste constraints, or the exclusions.
+
+1. For a document or a page, give each agent its own output directory, such as `.local/<slug>-<agentA>`. After they finish, open the previews and show the paths and the differences.
+2. For code, run `gmc wt add` for separate worktrees, such as `<slug>-a` and `<slug>-b`. Each Builder implements, runs the gates, and makes a local signed commit. Do not push. Do not open a pull request. The main session then runs the gates in both worktrees and compares `git diff --numstat`, real behavior tests against fake mocks, and a clean worktree. Recommend one result. After the user picks a winner, keep the loser worktrees and local branches under the `gmc` retention rules. Remove a loser only after the user explicitly says to remove it. Then send the winner through `ship` and `land`.
+
+## Boundaries
+
+Each dispatch states the goal, the absolute path, the decisions already made, the authority, the single write range, and the acceptance test. Do not send credentials or unrelated private text.
+
+A partner does not start another partner. The partner returns that request to the sender.
+
+`merge-gate` creation and ledger writes are paused. Skip them, including on an owned repository. Do not create a `## Merge gate` contract, a label, or a `gate-miss` or `gate-false-block` issue, and do not propose one. Run the `merge-gate` skill only when the user asks for it in this turn.
+
+A Confer seat appends `resume_command` for each finished seat at the end of its report.
+
+A finished tool call is not acceptance. Read the result at the entry point the user will use.
+
+After acceptance, leave the partner session open. Do not archive it unless the user asks.
