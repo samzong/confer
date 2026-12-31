@@ -20,27 +20,27 @@ The link must sit next to `confer/` so `../confer/SKILL.md` resolves.
 
 ## Install the required programs
 
-Duo plus Lody needs two programs that this directory does not include. Install both before you use a worktree or merge a pull request. Lody is the host. This list does not install Lody again. `gmc` creates the Git worktree. `land` watches CI and merges an eligible pull request.
+Duo plus Lody needs three programs that this directory does not include. Install all three before you use a worktree or merge a pull request. Lody is the host. This list does not install Lody again.
+
+`gmc` creates the Git worktree. `pre-ship` checks the commit. `land` watches CI and merges an eligible pull request.
 
 1. Install [gmc](https://github.com/samzong/gmc) with `brew install samzong/tap/gmc`.
-2. Link the [land](https://github.com/samzong/samzong) skill from `skills/land` in that repository into the same skills root as Duo.
-
-`land` squash-merges a personal repository only when the repository owner and the `gh` login are both `samzong`. On every other repository, `land` does not merge the pull request.
-
-## Install the optional programs
-
-These programs are optional. Duo plus Lody runs when they are absent. Install one only when you want that step:
-
-- Install [recall](https://github.com/recall-org/Recall) with `brew install samzong/tap/recall`.
-- Install [pre-ship](https://github.com/samzong/pre-ship) with the commands below.
-- Link [liability-review](https://github.com/samzong/samzong) from `skills/liability-review` in that repository into the same skills root as Duo.
+2. Install [pre-ship](https://github.com/samzong/pre-ship) with the commands below. If its README shows a different version pin, use that pin.
 
 ```bash
 uv tool install git+https://github.com/samzong/pre-ship@v0.1.2
 pre-ship install
 ```
 
-If the pre-ship README shows a different version pin, use that pin.
+3. Link the [land](https://github.com/samzong/samzong) skill from `skills/land` in that repository into the same skills root as Duo.
+
+`land` squash-merges a personal repository when the `gh` login equals the repository owner. Use the login of the person who runs `gh` on this machine. On an organization repository, `land` does not merge the pull request.
+
+## Install the optional programs
+
+These programs are optional. Duo plus Lody runs when they are absent. Install one only when you want that step.
+
+Install [recall](https://github.com/recall-org/Recall) with `brew install samzong/tap/recall`. Link [liability-review](https://github.com/samzong/samzong) from `skills/liability-review` in that repository into the same skills root as Duo.
 
 ## Put two sentences in the global AGENTS.md
 
