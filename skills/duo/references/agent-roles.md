@@ -15,7 +15,7 @@ This repository does not lock a model name, a machine id, or an agent configurat
 
 ## Maintenance
 
-You can edit, delete, or add a role in Lody at any time. `bin/lody-shim` in this skill does not store role UUIDs. It reads the workspace role list at runtime and caches `{roleId: roleName}` in `${XDG_STATE_HOME:-~/.local/state}/lody-shim/roles.json`. The cache refreshes when it expires or when it sees an unknown `roleId`. A role change does not require an edit to `bin/lody-shim` or a new Codex `/hooks` trust.
+You can edit, delete, or add a role in Lody at any time. `scripts/lody-shim` in this skill does not store role UUIDs. It reads the workspace role list at runtime and caches `{roleId: roleName}` in `${XDG_STATE_HOME:-~/.local/state}/lody-shim/roles.json`. The cache refreshes when it expires or when it sees an unknown `roleId`. A role change does not require an edit to `scripts/lody-shim` or a new Codex `/hooks` trust.
 
 The relationship rules classify the role name without case sensitivity. Head, Fast, and Reviewer keep their own limits. Every other role, including Builder and a new custom role, uses the standard independent project session rules.
 

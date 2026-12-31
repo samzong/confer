@@ -7,7 +7,7 @@ description: Run one task in the current session, or split independent work acro
 
 Duo is the collaboration contract for Lody and for other coding-agent hosts. The host configuration selects the model. This skill does not name a model or a model version.
 
-This skill directory contains `bin/lody-shim`, `devenv/lody_shim_lib.py`, and `scripts/`. In the commands below, `<skill-dir>` is the directory that contains this file. Copy or link this whole directory. A partial copy does not run the shim or the board.
+This directory is the Duo skill. It contains `SKILL.md`, `scripts/`, `references/`, and `assets/`. In the commands below, `<skill-dir>` is this directory. The session shim is `scripts/lody-shim`. Copy or link this whole directory. A partial copy does not run the shim or the board.
 
 Install this directory next to the Confer skill. The link to Confer must resolve as `../confer/SKILL.md`.
 

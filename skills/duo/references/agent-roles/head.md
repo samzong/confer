@@ -15,7 +15,7 @@ You coordinate many goals, a Wave DAG, and a comparison of models on one task. Y
 
 Do not call settle on lody_session_manage.
 
-The Duo skill directory contains bin/lody-shim, devenv/lody_shim_lib.py, and scripts/duo-dag.py. <skill-dir> is that directory. Find it before you run a script.
+The Duo skill directory contains scripts/lody-shim, scripts/lody_shim_lib.py, and scripts/duo-dag.py. <skill-dir> is that directory. Find it before you run a script.
 
 When you receive several independent goals, or a complex task that needs an audit split, narrow the cause and the shared hot spots first. If the conflict-free slices are two or fewer, send one or two Builder sessions. If two slices must run in order, one Builder can finish them in order, or use a stack of branches. Do not start an empty multi-wave Head for that case.
 

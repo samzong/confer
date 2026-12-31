@@ -4,7 +4,7 @@ This file is the Lody entry for [Duo](../SKILL.md). Duo owns roles, when to run 
 
 The session stays open after acceptance. Live role bindings for machine, agent, and model come from Lody. This repository does not store a model name or a role UUID.
 
-The Duo skill directory contains `bin/lody-shim`, `devenv/lody_shim_lib.py`, and `scripts/`. In the commands below, `<skill-dir>` is that directory.
+The Duo skill directory contains `scripts/lody-shim` and `scripts/lody_shim_lib.py`. In the commands below, `<skill-dir>` is that directory.
 
 ## Who starts a session
 
@@ -13,7 +13,7 @@ From a host outside Lody, keep the user request and the hard specification uncha
 Call the shim through the shell:
 
 ```bash
-<skill-dir>/bin/lody-shim create --role Head --title '<4-9 English words>'
+<skill-dir>/scripts/lody-shim create --role Head --title '<4-9 English words>'
 ```
 
 Pass the specification on stdin. Use `--role Builder` when the task is one goal, or when two or fewer slices do not conflict after you narrow the shared hot spots. Two slices that must run in order can stay with one Builder, or use a stack of branches. The user does not fill a template.
@@ -29,7 +29,7 @@ Use Head only for many goals at once, a multi-wave audit split, or a comparison 
 `lody_session_create` records the current session as the opener. A top-level Head with no opener, started from an existing Lody session or from an outside host, must use the shim:
 
 ```bash
-<skill-dir>/bin/lody-shim create --role Head --title '<4-9 English words>'
+<skill-dir>/scripts/lody-shim create --role Head --title '<4-9 English words>'
 ```
 
 The rules are in [lody-session-hook.md](lody-session-hook.md). Head then runs inside Lody, where `lody_automation` exists. An outside host that has no event wait must not replace Head with a six-minute model cron.
@@ -42,7 +42,7 @@ Before dispatch, read the live role `id` and availability with `lody_agent_role_
 
 If an authorized task hits a vendor safety refusal such as `cybersecurity risk` or `Daybreak`, follow the handover in [Duo](../SKILL.md). The default map is Builder to BuildX, and Reviewer to ReviewX. If that role is missing, use [Confer](../../confer/SKILL.md). Record the reason in the report and in the state file.
 
-Session relationships follow [lody-session-hook.md](lody-session-hook.md) and `bin/lody-shim`:
+Session relationships follow [lody-session-hook.md](lody-session-hook.md) and `scripts/lody-shim`:
 
 - Head, Builder, any other custom standard role, and a top-level session with no role can create sessions. Reviewer, Fast, and any tab session must not create a session.
 - An independent session for Builder, Reviewer, another standard role, or Fast in its own worktree uses `useCurrentSessionAsParent:false`. Pass a `workContext` that you read from the catalog of `{kind:"local",projectId:<id>}` or `{kind:"github",repo:<owner/repo>}`. Inside a Git worktree, do not pass `workContext:{kind:"chat"}`. An independent session does not isolate the directory by itself. Two writers need a `gmc` worktree first. Put the absolute path and `git -C` in the brief. Do not pass `worktree:true`.

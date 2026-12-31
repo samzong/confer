@@ -10,17 +10,17 @@ import subprocess
 import sys
 import time
 
-def checkout_root():
+def skill_dir():
     here = Path(__file__).resolve()
     for parent in here.parents:
-        shim = parent / 'devenv' / 'lody_shim_lib.py'
-        binary = parent / 'bin' / 'lody-shim'
-        if shim.is_file() and binary.is_file():
+        shim = parent / 'scripts' / 'lody-shim'
+        lib = parent / 'scripts' / 'lody_shim_lib.py'
+        if shim.is_file() and lib.is_file() and (parent / 'SKILL.md').is_file():
             return parent
-    raise SystemExit('Duo skill directory not found. Keep bin/lody-shim and devenv/lody_shim_lib.py in the skill directory above this script.')
+    raise SystemExit('Duo skill directory not found. Keep scripts/lody-shim and scripts/lody_shim_lib.py in this skill.')
 
 
-ROOT_DIR = checkout_root()
+ROOT_DIR = skill_dir()
 _dag_spec = importlib.util.spec_from_file_location('_duo_dag', Path(__file__).with_name('duo-dag.py'))
 _dag_mod = importlib.util.module_from_spec(_dag_spec)
 _dag_spec.loader.exec_module(_dag_mod)
@@ -72,7 +72,7 @@ def read_land_deliveries(land_db, canon_repo):
 def read_github_prs(repo_short):
     env = dict(os.environ)
     home_bin = str(Path.home() / '.local' / 'bin')
-    env['PATH'] = str(ROOT_DIR / 'bin') + ':' + home_bin + ':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:' + env.get('PATH', '')
+    env['PATH'] = str(ROOT_DIR / 'scripts') + ':' + home_bin + ':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:' + env.get('PATH', '')
     try:
         proc = subprocess.run(
             ['gh', 'pr', 'list', '-R', repo_short, '--state', 'all', '--limit', '60',
@@ -87,7 +87,7 @@ def read_github_prs(repo_short):
 
 
 def read_lody_children(head_session_id):
-    lib_path = ROOT_DIR / 'devenv' / 'lody_shim_lib.py'
+    lib_path = ROOT_DIR / 'scripts' / 'lody_shim_lib.py'
     if not head_session_id or not lib_path.is_file():
         return {}
     try:

@@ -38,7 +38,7 @@ Use `--dry-run` to preview changes. See [registration paths and formats](docs/SP
 
 The optional [Duo](skills/duo/SKILL.md) skill is the collaboration contract for Lody and Confer. `confer skill install` does not install Duo. It embeds only the Confer skill.
 
-Duo lives in `skills/duo/`. That directory contains the shim, the libraries, the scripts, and the board. Run `confer skill install` first. Then link that directory next to the installed Confer skill:
+Duo lives in `skills/duo/`. That directory is one skill: `SKILL.md`, `scripts/`, `references/`, and `assets/`. Run `confer skill install` first. Then link that directory next to the installed Confer skill:
 
 ```bash
 ln -s <clone>/skills/duo <skills-root>/duo

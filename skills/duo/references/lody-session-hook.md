@@ -1,12 +1,12 @@
 # Lody session creation and relationship guard
 
-A Lody `@role` mention is rewritten to "create a session with Lody MCP as that role". That rewrite is hard-coded in the app. `lody_session_create` records the current session as the opener. A top-level session with no opener, started from inside Lody or from Antigravity, Codex, Claude Code, or a terminal, uses `bin/lody-shim create`.
+A Lody `@role` mention is rewritten to "create a session with Lody MCP as that role". That rewrite is hard-coded in the app. `lody_session_create` records the current session as the opener. A top-level session with no opener, started from inside Lody or from Antigravity, Codex, Claude Code, or a terminal, uses `scripts/lody-shim create`.
 
-The Duo skill directory contains `bin/lody-shim` and `devenv/`. In the commands below, `<skill-dir>` is that directory.
+The Duo skill directory contains `scripts/lody-shim`. In the commands below, `<skill-dir>` is that directory.
 
 ## How `lody-shim create` resolves the call
 
-`<skill-dir>/bin/lody-shim create` strips every `LODY_*SESSION_ID` variable and `LODY_AGENT_ROLE_ID`, then calls the Lody CLI. When `LODY_AUTH_URL` is missing, the shim reads the public cloud endpoint from the main-process bundle in the installed `Lody*.app/Contents/Resources/app.asar`. It prefers the Helper binary so the Dock icon does not bounce.
+`<skill-dir>/scripts/lody-shim create` strips every `LODY_*SESSION_ID` variable and `LODY_AGENT_ROLE_ID`, then calls the Lody CLI. When `LODY_AUTH_URL` is missing, the shim reads the public cloud endpoint from the main-process bundle in the installed `Lody*.app/Contents/Resources/app.asar`. It prefers the Helper binary so the Dock icon does not bounce.
 
 The script does not store role UUIDs. Each call resolves the role through `agent-role list` by id, exact name, or case-insensitive name, and rejects a role that is not available. One CLI call sets `attachCloudEphemeralSinks: false`, so it does not attach the cloud presence stream. When the result is `unknown (presence_unavailable)` for a role that is not bound to a remote machine, the shim reads `~/.lody/run/daemon.json` and probes the socket with `GET /state`. The role passes only when the local runtime is online and connected to the target workspace. Any other failure is a rejection. Pass `--role <name or id>`, or pass `--no-role` with `--agent <configuration>`. Inside Lody the default role is Head. Outside Lody you must pass the role, or the shim lists the online roles.
 
@@ -32,7 +32,7 @@ A process whose relationship is known, but whose role variable is missing, is ha
 
 | Caller | Target role | Required relationship and parameters |
 |---|---|---|
-| Any session | Head | Top-level, and only `bin/lody-shim create --role Head`. MCP create is denied. |
+| Any session | Head | Top-level, and only `scripts/lody-shim create --role Head`. MCP create is denied. |
 | The caller is a tab | Any other role | Deny. Return the request to an independent sender. An independent `workContext` does not bypass this row. |
 | Head or a standard role, including Builder and a custom role | Standard role or Reviewer | Independent. Pass a `workContext` that you read from the catalog. Do not pass `useCurrentSessionAsParent:true`. |
 | Head or a standard role, including Builder and a custom role | Fast | An independent session passes `workContext`. Two writers need a `gmc` worktree first. A same-directory read-only tab passes `useCurrentSessionAsParent:true` and does not pass `workContext`. |
@@ -59,7 +59,7 @@ An independent session does not guarantee file isolation. A `local` `workContext
 
 - Claude Code uses the matcher `mcp__lody__lody_session_create|mcp__lody__lody_session_create_many` with `onFailure: "block"`.
 - rx loads the same hook from `PreToolUse` in `~/.rx/hooks.json`. The matcher string matches Claude. rx matches it as an unanchored regular expression. A hook exit of 0 that prints JSON with `permissionDecision:"deny"` is a denial through `hookSpecificOutput.permissionDecision`. A non-zero hook exit is also a denial.
-- Codex uses the regular expression `^mcp__lody__lody_session_create(_many)?$`. Codex runs only a hook you have trusted. After you add or change the command, trust that entry in the Codex TUI `/hooks` screen. The entry is active when `[hooks.state]` in `~/.codex/config.toml` contains the matching `trusted_hash`. Because `bin/lody-shim` resolves the role catalog at runtime and does not store role UUIDs, a rebuilt or new role in Lody does not require a script edit or a new `/hooks` trust.
+- Codex uses the regular expression `^mcp__lody__lody_session_create(_many)?$`. Codex runs only a hook you have trusted. After you add or change the command, trust that entry in the Codex TUI `/hooks` screen. The entry is active when `[hooks.state]` in `~/.codex/config.toml` contains the matching `trusted_hash`. Because `scripts/lody-shim` resolves the role catalog at runtime and does not store role UUIDs, a rebuilt or new role in Lody does not require a script edit or a new `/hooks` trust.
 - Antigravity loads the named hook `lody-shim` from `~/.gemini/config/hooks.json`. The matcher is `^(mcp_lody_lody_session_create(_many)?|call_mcp_tool)$`. It covers the direct MCP tool name and the lazy entry `call_mcp_tool`. The hook applies to session-create calls only when `ServerName == "lody"`.
 
-When you update the Duo skill, point each host hook at `<skill-dir>/bin/lody-shim hook`. Remove a Lody matcher whose command is exactly `<skill-dir>/bin/<name> hook`, whose file is deleted, and whose path is not a symlink. Keep an existing file, a symlink, any other matcher, and a command that has extra arguments. A matcher and a trust record prove only that the configuration exists. The hook is active only after you exercise it from that host.
+When you update the Duo skill, point each host hook at `<skill-dir>/scripts/lody-shim hook`. Remove a Lody matcher whose command is exactly `<skill-dir>/scripts/lody-shim hook`, whose file is deleted, and whose path is not a symlink. Keep an existing file, a symlink, any other matcher, and a command that has extra arguments. A matcher and a trust record prove only that the configuration exists. The hook is active only after you exercise it from that host.

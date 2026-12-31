@@ -91,18 +91,18 @@ def dag_nodes(dag: dict) -> list[dict]:
     return []
 
 
-def checkout_root() -> Path:
+def skill_dir() -> Path:
     here = Path(__file__).resolve()
     for parent in here.parents:
-        shim = parent / "devenv" / "lody_shim_lib.py"
-        binary = parent / "bin" / "lody-shim"
-        if shim.is_file() and binary.is_file():
+        shim = parent / "scripts" / "lody-shim"
+        lib = parent / "scripts" / "lody_shim_lib.py"
+        if shim.is_file() and lib.is_file() and (parent / "SKILL.md").is_file():
             return parent
-    raise RuntimeError("Duo skill directory not found. Keep bin/lody-shim and devenv/lody_shim_lib.py in the skill directory above this script.")
+    raise RuntimeError("Duo skill directory not found. Keep scripts/lody-shim and scripts/lody_shim_lib.py in this skill.")
 
 
 def load_lody_sessions() -> list[dict]:
-    lib_path = checkout_root() / "devenv" / "lody_shim_lib.py"
+    lib_path = skill_dir() / "scripts" / "lody_shim_lib.py"
     spec = importlib.util.spec_from_file_location("lody_shim_lib", lib_path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot load {lib_path}")

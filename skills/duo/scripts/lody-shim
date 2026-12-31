@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 SCRIPT = Path(__file__).resolve()
-_spec = importlib.util.spec_from_file_location('_lody_shim_lib', SCRIPT.parents[1] / 'devenv' / 'lody_shim_lib.py')
+_spec = importlib.util.spec_from_file_location('_lody_shim_lib', SCRIPT.with_name('lody_shim_lib.py'))
 _lib = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_lib)
 
@@ -109,7 +109,7 @@ def hook(context=None, environment=None):
         if env.get('LODY_PARENT_SESSION_ID', '').strip() or (current and workspace and workspace != current):
             raise ValueError(
                 label + 'A Tab cannot create sessions. Return this task to the independent delegator. '
-                'The delegator must choose workContext or useCurrentSessionAsParent:true from the docs/lody-session-hook.md relation table.'
+                'The delegator must choose workContext or useCurrentSessionAsParent:true from the references/lody-session-hook.md relation table.'
             )
         unresolved = [
             rid for rid in [caller, *[r.strip() for r in role_ids(arguments) if isinstance(r, str) and r.strip()], role.strip()]
@@ -125,7 +125,7 @@ def hook(context=None, environment=None):
         if caller_kind in {'reviewer', 'fast'}:
             raise ValueError(
                 label + 'This caller role cannot create the target role. Return this task to Head or Builder. '
-                'Changing workContext or useCurrentSessionAsParent does not permit this combination. See the docs/lody-session-hook.md relation table.'
+                'Changing workContext or useCurrentSessionAsParent does not permit this combination. See the references/lody-session-hook.md relation table.'
             )
         if caller_kind == 'roleless':
             relation = 'independent'
