@@ -1,4 +1,4 @@
 interface:
   display_name: "Duo"
-  short_description: "Run Builder, Reviewer, Fast, and Head from one Duo checkout"
-  default_prompt: "Use $duo. Do one task in this session. For independent work, use Builder, Fast, and a private Reviewer. Use Head only for many goals or a model comparison. Run Duo scripts from the checkout that contains bin/lody-shim and devenv/."
+  short_description: "Run Builder, Reviewer, Fast, and Head from the Duo skill directory"
+  default_prompt: "Use $duo. Do one task in this session. For independent work, use Builder, Fast, and a private Reviewer. Use Head only for many goals or a model comparison. Run Duo scripts from the skill directory that contains bin/lody-shim and devenv/."

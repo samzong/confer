@@ -38,13 +38,13 @@ Use `--dry-run` to preview changes. See [registration paths and formats](docs/SP
 
 The optional [Duo](skills/duo/SKILL.md) skill is the collaboration contract for Lody and Confer. `confer skill install` does not install Duo. It embeds only the Confer skill.
 
-Clone this repository and keep `bin/lody-shim`, `devenv/`, and `skills/duo/` together. That directory is the Duo checkout. Run `confer skill install` first. Then link Duo next to the installed Confer skill:
+Duo lives in `skills/duo/`. That directory contains the shim, the libraries, the scripts, and the board. Run `confer skill install` first. Then link that directory next to the installed Confer skill:
 
 ```bash
-ln -s <checkout>/skills/duo <skills-root>/duo
+ln -s <clone>/skills/duo <skills-root>/duo
 ```
 
-The link must sit next to `confer/` so `../confer/SKILL.md` resolves. The scripts find `devenv/` from that checkout. A copy that leaves the checkout does not run the shim or the board.
+The link must sit next to `confer/` so `../confer/SKILL.md` resolves. Link or copy the whole `skills/duo/` directory. A partial copy does not run the shim or the board.
 
 Install the `gmc` and `pre-ship` programs from their own repositories. Install the `land` and `liability-review` skills from [samzong/samzong](https://github.com/samzong/samzong). This repository does not include those skills.
 

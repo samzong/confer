@@ -98,7 +98,7 @@ def checkout_root() -> Path:
         binary = parent / "bin" / "lody-shim"
         if shim.is_file() and binary.is_file():
             return parent
-    raise RuntimeError("Duo checkout not found. Keep bin/lody-shim and devenv/lody_shim_lib.py above this script.")
+    raise RuntimeError("Duo skill directory not found. Keep bin/lody-shim and devenv/lody_shim_lib.py in the skill directory above this script.")
 
 
 def load_lody_sessions() -> list[dict]:

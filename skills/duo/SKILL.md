@@ -1,13 +1,13 @@
 ---
 name: duo
-description: Run one task in the current session, or split independent work across Builder, Reviewer, Fast, and Head. Use inside Lody through Agent Roles, and from another host through the lody-shim in this checkout. Trigger when the user asks for duo, parallel work, a model comparison, or a review that has not seen the writing session.
+description: Run one task in the current session, or split independent work across Builder, Reviewer, Fast, and Head. Use inside Lody through Agent Roles, and from another host through the lody-shim in this skill. Trigger when the user asks for duo, parallel work, a model comparison, or a review that has not seen the writing session.
 ---
 
 # Duo
 
 Duo is the collaboration contract for Lody and for other coding-agent hosts. The host configuration selects the model. This skill does not name a model or a model version.
 
-The Duo checkout is the directory that contains `bin/lody-shim`, `devenv/lody_shim_lib.py`, and `skills/duo/`. Find that directory on this machine before you run a script from this skill. A skills-only copy that leaves the checkout does not run the shim or the board.
+This skill directory contains `bin/lody-shim`, `devenv/lody_shim_lib.py`, and `scripts/`. In the commands below, `<skill-dir>` is the directory that contains this file. Copy or link this whole directory. A partial copy does not run the shim or the board.
 
 Install this directory next to the Confer skill. The link to Confer must resolve as `../confer/SKILL.md`.
 
@@ -61,7 +61,7 @@ Create a wave ledger only when the work really needs more than one wave. The onl
 Create it with this command. Pass the JSON on stdin. The first revision is 0.
 
 ```bash
-python3 <checkout>/skills/duo/scripts/duo-dag.py apply <slug> --expect-revision 0
+python3 <skill-dir>/scripts/duo-dag.py apply <slug> --expect-revision 0
 ```
 
 The JSON has top-level `repo`, `baseline_branch`, `head_session_id`, `workspace_id`, and `nodes`. Each node has `id`, `wave_hint`, `is_fix`, `depends_on`, `status`, `owned_paths`, a non-empty `required_gates` array, and `review_tier` (`T0`, `T1`, or `T2`). Optional fields are `slot_hint`, `high_risk_surfaces`, `pr_number`, `pr_url`, `session_id`, `reviewer_session_ids`, `assigned_slot`, `head_sha`, and `merge_sha`.
@@ -73,12 +73,12 @@ Nodes that share a database migration sequence, an OpenAPI artifact, or the same
 After the ledger exists, start the local read-only board once:
 
 ```bash
-<checkout>/skills/duo/scripts/board.sh <slug>
+<skill-dir>/scripts/board.sh <slug>
 ```
 
 You can also run `duo board <slug> --url` when that command is on `PATH`. The board listens on `127.0.0.1:47321`. It mounts `assets/index.html` and `$XDG_STATE_HOME/duo` without copying them. Return the board URL to the user. Do not generate or copy HTML for each task.
 
-On macOS, `<checkout>/skills/duo/scripts/install-app.sh` builds `Duo.app` and records the board script path from this checkout.
+On macOS, `<skill-dir>/scripts/install-app.sh` builds `Duo.app` and records the board script path from this skill directory.
 
 ### Unlock the next node from its direct edges
 

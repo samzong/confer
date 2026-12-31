@@ -4,7 +4,7 @@ This file is the Lody entry for [Duo](../SKILL.md). Duo owns roles, when to run 
 
 The session stays open after acceptance. Live role bindings for machine, agent, and model come from Lody. This repository does not store a model name or a role UUID.
 
-The Duo checkout is the directory that contains `bin/lody-shim`, `devenv/lody_shim_lib.py`, and `skills/duo/`.
+The Duo skill directory contains `bin/lody-shim`, `devenv/lody_shim_lib.py`, and `scripts/`. In the commands below, `<skill-dir>` is that directory.
 
 ## Who starts a session
 
@@ -13,14 +13,14 @@ From a host outside Lody, keep the user request and the hard specification uncha
 Call the shim through the shell:
 
 ```bash
-<checkout>/bin/lody-shim create --role Head --title '<4-9 English words>'
+<skill-dir>/bin/lody-shim create --role Head --title '<4-9 English words>'
 ```
 
 Pass the specification on stdin. Use `--role Builder` when the task is one goal, or when two or fewer slices do not conflict after you narrow the shared hot spots. Two slices that must run in order can stay with one Builder, or use a stack of branches. The user does not fill a template.
 
 The shim binds the current Git repository. It accepts a subdirectory, a `gmc` worktree that points back at the main repository, and a local Git repository that Lody does not know yet. When the caller is inside a worktree, put the absolute path and the branch on the first line of the request.
 
-For a multi-wave `--role Head` task, also run `<checkout>/skills/duo/scripts/board.sh <slug>`. Return the board URL and the `lody://session/...` link, then end the turn. Do not attach `schedule`, cron, or a background poll on the outside host.
+For a multi-wave `--role Head` task, also run `<skill-dir>/scripts/board.sh <slug>`. Return the board URL and the `lody://session/...` link, then end the turn. Do not attach `schedule`, cron, or a background poll on the outside host.
 
 Inside Lody, the daily entry is Builder, or a session with no role. Before the call, read `lody_session_create_options` for the current `sessionId`, `workspaceId`, `machineId`, and execution context. Finish one task, one page, or one local edit in the current session. The current session starts Reviewer for an independent review, and Fast for a lookup or a mechanical edit. Do not route that work through Head. A native sub-agent does not own a separate Lody host session.
 
@@ -29,10 +29,10 @@ Use Head only for many goals at once, a multi-wave audit split, or a comparison 
 `lody_session_create` records the current session as the opener. A top-level Head with no opener, started from an existing Lody session or from an outside host, must use the shim:
 
 ```bash
-<checkout>/bin/lody-shim create --role Head --title '<4-9 English words>'
+<skill-dir>/bin/lody-shim create --role Head --title '<4-9 English words>'
 ```
 
-The rules are in [lody-session-hook.md](../../../docs/lody-session-hook.md). Head then runs inside Lody, where `lody_automation` exists. An outside host that has no event wait must not replace Head with a six-minute model cron.
+The rules are in [lody-session-hook.md](lody-session-hook.md). Head then runs inside Lody, where `lody_automation` exists. An outside host that has no event wait must not replace Head with a six-minute model cron.
 
 ## Choose a role and create the session
 
@@ -42,7 +42,7 @@ Before dispatch, read the live role `id` and availability with `lody_agent_role_
 
 If an authorized task hits a vendor safety refusal such as `cybersecurity risk` or `Daybreak`, follow the handover in [Duo](../SKILL.md). The default map is Builder to BuildX, and Reviewer to ReviewX. If that role is missing, use [Confer](../../confer/SKILL.md). Record the reason in the report and in the state file.
 
-Session relationships follow [lody-session-hook.md](../../../docs/lody-session-hook.md) and `bin/lody-shim`:
+Session relationships follow [lody-session-hook.md](lody-session-hook.md) and `bin/lody-shim`:
 
 - Head, Builder, any other custom standard role, and a top-level session with no role can create sessions. Reviewer, Fast, and any tab session must not create a session.
 - An independent session for Builder, Reviewer, another standard role, or Fast in its own worktree uses `useCurrentSessionAsParent:false`. Pass a `workContext` that you read from the catalog of `{kind:"local",projectId:<id>}` or `{kind:"github",repo:<owner/repo>}`. Inside a Git worktree, do not pass `workContext:{kind:"chat"}`. An independent session does not isolate the directory by itself. Two writers need a `gmc` worktree first. Put the absolute path and `git -C` in the brief. Do not pass `worktree:true`.
@@ -74,7 +74,7 @@ Do not use one `session.group` wait to block an already-green pull request in a 
 Child observation and approval waits come from `land-queue.py observe-automation` and `approval-automation`. For a new multi-wave task, Head registers one watchdog:
 
 ```bash
-python3 <checkout>/skills/duo/scripts/watchdog-automation.py register <slug>
+python3 <skill-dir>/scripts/watchdog-automation.py register <slug>
 ```
 
 Pass the result to `lody_automation`. Do not hand-write a `watchdog*.py` or a copied JavaScript condition for each task.

@@ -177,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   private func startBoard() {
     let scriptPath = resolveBoardScript()
     guard !scriptPath.isEmpty, FileManager.default.isExecutableFile(atPath: scriptPath) else {
-      showError("Board script not found. Set DUO_BOARD_SCRIPT, or run install-app.sh from the Duo checkout.")
+      showError("Board script not found. Set DUO_BOARD_SCRIPT, or run install-app.sh from the Duo skill directory.")
       return
     }
     Task.detached(priority: .userInitiated) {

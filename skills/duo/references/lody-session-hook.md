@@ -2,11 +2,11 @@
 
 A Lody `@role` mention is rewritten to "create a session with Lody MCP as that role". That rewrite is hard-coded in the app. `lody_session_create` records the current session as the opener. A top-level session with no opener, started from inside Lody or from Antigravity, Codex, Claude Code, or a terminal, uses `bin/lody-shim create`.
 
-The Duo checkout is the directory that contains `bin/lody-shim` and `devenv/`.
+The Duo skill directory contains `bin/lody-shim` and `devenv/`. In the commands below, `<skill-dir>` is that directory.
 
 ## How `lody-shim create` resolves the call
 
-`<checkout>/bin/lody-shim create` strips every `LODY_*SESSION_ID` variable and `LODY_AGENT_ROLE_ID`, then calls the Lody CLI. When `LODY_AUTH_URL` is missing, the shim reads the public cloud endpoint from the main-process bundle in the installed `Lody*.app/Contents/Resources/app.asar`. It prefers the Helper binary so the Dock icon does not bounce.
+`<skill-dir>/bin/lody-shim create` strips every `LODY_*SESSION_ID` variable and `LODY_AGENT_ROLE_ID`, then calls the Lody CLI. When `LODY_AUTH_URL` is missing, the shim reads the public cloud endpoint from the main-process bundle in the installed `Lody*.app/Contents/Resources/app.asar`. It prefers the Helper binary so the Dock icon does not bounce.
 
 The script does not store role UUIDs. Each call resolves the role through `agent-role list` by id, exact name, or case-insensitive name, and rejects a role that is not available. One CLI call sets `attachCloudEphemeralSinks: false`, so it does not attach the cloud presence stream. When the result is `unknown (presence_unavailable)` for a role that is not bound to a remote machine, the shim reads `~/.lody/run/daemon.json` and probes the socket with `GET /state`. The role passes only when the local runtime is online and connected to the target workspace. Any other failure is a rejection. Pass `--role <name or id>`, or pass `--no-role` with `--agent <configuration>`. Inside Lody the default role is Head. Outside Lody you must pass the role, or the shim lists the online roles.
 
@@ -62,4 +62,4 @@ An independent session does not guarantee file isolation. A `local` `workContext
 - Codex uses the regular expression `^mcp__lody__lody_session_create(_many)?$`. Codex runs only a hook you have trusted. After you add or change the command, trust that entry in the Codex TUI `/hooks` screen. The entry is active when `[hooks.state]` in `~/.codex/config.toml` contains the matching `trusted_hash`. Because `bin/lody-shim` resolves the role catalog at runtime and does not store role UUIDs, a rebuilt or new role in Lody does not require a script edit or a new `/hooks` trust.
 - Antigravity loads the named hook `lody-shim` from `~/.gemini/config/hooks.json`. The matcher is `^(mcp_lody_lody_session_create(_many)?|call_mcp_tool)$`. It covers the direct MCP tool name and the lazy entry `call_mcp_tool`. The hook applies to session-create calls only when `ServerName == "lody"`.
 
-When you update the Duo checkout, point each host hook at `<checkout>/bin/lody-shim hook`. Remove a Lody matcher whose command is exactly `<checkout>/bin/<name> hook`, whose file is deleted, and whose path is not a symlink. Keep an existing file, a symlink, any other matcher, and a command that has extra arguments. A matcher and a trust record prove only that the configuration exists. The hook is active only after you exercise it from that host.
+When you update the Duo skill, point each host hook at `<skill-dir>/bin/lody-shim hook`. Remove a Lody matcher whose command is exactly `<skill-dir>/bin/<name> hook`, whose file is deleted, and whose path is not a symlink. Keep an existing file, a symlink, any other matcher, and a command that has extra arguments. A matcher and a trust record prove only that the configuration exists. The hook is active only after you exercise it from that host.
